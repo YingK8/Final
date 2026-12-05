@@ -153,7 +153,6 @@
     position:sticky;right:auto;bottom:0;
     flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--s2);
     padding:var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom));
-    background:var(--paper);border-top:1px solid var(--line);
   }
   .app:has(#screen-menu:not([hidden])) .chips{display:flex;flex:1;min-width:0}
   .app:has(#screen-menu:not([hidden])) .fab{display:none}
@@ -192,17 +191,36 @@
   .avatar{width:44px;height:44px;overflow:visible;animation:avatar-pop .5s cubic-bezier(.3,1.7,.6,1) var(--d,0ms) both}
   /* Menu: the party stays on the left edge, centred top to bottom; tap a diner to choose who the + adds for.
      A zero-height sticky box at top:50% with its column centred on it, so it takes no room in the page. */
-  .avatars--menu{
+  .menu-rail{
     position:sticky;top:50%;z-index:6;align-self:flex-start;
-    flex-direction:column;flex-wrap:nowrap;justify-content:center;gap:6px;
-    height:0;min-height:0;margin:0 0 calc(-1 * var(--s3)) calc(-1 * var(--s3) + 4px);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+    height:0;margin:0 0 calc(-1 * var(--s3)) calc(-1 * var(--s3) + 4px);
   }
+  /* Two pills in the page's own colour: the party, then the table */
+  .avatars--menu{background:var(--paper);border-radius:999px}
+  .menu-rail>*{flex-shrink:0} /* the rail is 0 tall: without this the pills collapse onto each other */
+  .avatars--menu{flex-direction:column;flex-wrap:nowrap;gap:4px;min-height:0;padding:4px}
   .avatar-btn{
-    display:grid;place-items:center;padding:3px;border:0;border-radius:50%;cursor:pointer;
-    background:color-mix(in srgb,var(--paper) 88%,transparent);box-shadow:0 2px 8px rgba(0,0,0,.25);transition:transform .15s;
+    display:grid;place-items:center;padding:3px;border:0;border-radius:50%;cursor:pointer;background:none;transition:transform .15s;
   }
   .avatar-btn .avatar{width:34px;height:34px}
-  .avatar-btn[aria-pressed="true"]{transform:translateX(3px);box-shadow:0 0 0 2px var(--ink),0 2px 8px rgba(0,0,0,.25)}
+  .avatar-btn[aria-pressed="true"]{transform:scale(1.08);box-shadow:0 0 0 2px var(--ink)}
+  .rail-table{
+    display:flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;padding:0 14px;
+    border:0;border-radius:999px;background:var(--paper-raised);color:var(--ink);font:700 14px/1 inherit;cursor:pointer;
+  }
+  .rail-table:hover{background:var(--tan-soft)}
+  .menu-tools .seg{border-radius:999px} /* language and currency: pills, like the table button */
+  /* Quiet selection from the photo's palette instead of the full ink highlight */
+  /* Each option is its own pill; the chosen one gets a ring, like the selected avatar */
+  .menu-tools .seg{gap:2px;padding:3px;border:0;background:var(--paper-raised)}
+  .menu-tools .seg button{min-height:38px;border:0;border-radius:999px;background:none;color:var(--muted)}
+  .menu-tools .seg button:hover{background:var(--tan-soft)}
+  .menu-tools .seg button[aria-pressed="true"],.menu-tools .seg button[aria-pressed="true"]:hover{
+    background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);
+  }
+  .rail-score{font-size:12px;font-weight:700}
+  .rail-table.is-scored{color:#fff;transition:background .3s}
   /* Who added a dish: their shape, top right of the photo (under the ★ when it's a match) */
   .card-tags{
     position:absolute;top:6px;right:6px;display:flex;flex-direction:column;align-items:center;gap:3px;
@@ -268,6 +286,7 @@
   /* Menu tools */
   .menu-tools{
     display:flex;align-items:center;justify-content:flex-start;gap:var(--s2);
+    position:sticky;top:0;z-index:8;padding-block:var(--s2);
   }
 
   /* Chips: menu screen only, in the bottom bar */
@@ -504,7 +523,10 @@
     display:grid;place-items:center;width:28px;height:28px;flex:0 0 auto;
     color:var(--muted);transition:transform .22s ease;
   }
-  .table-panel[data-expanded="true"] .table-chevron{transform:rotate(180deg)}
+  /* Your table pops up in the middle of the screen, scrolling inside if it's taller than that */
+  #table-dialog{top:0;bottom:0;height:fit-content;margin-block:auto;max-width:440px}
+  #table-dialog .table-panel{max-height:min(86dvh,760px);overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,.35);border-radius:16px}
+  #table-dialog .table-panel-head{position:sticky;top:0;z-index:7}
 
   .table-panel-body{
     display:flex;flex-direction:column;gap:12px;
@@ -599,6 +621,9 @@
   }
 
   /* Dish Plates */
+  .table-seats{position:absolute;inset:0;z-index:3;pointer-events:none}
+  .table-seat{position:absolute;width:30px;height:30px;transform:translate(-50%,-50%)}
+  .table-seat .avatar{width:100%;height:100%;animation:none}
   .table-plates{
     position:absolute;inset:0;z-index:4;pointer-events:none;
   }
@@ -806,20 +831,6 @@
   .sheet-footer{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .table-plate-disc{overflow:hidden}
   .table-plate-disc img{display:block;width:100%;height:100%;object-fit:cover}
-  /* Table summary: sits in the menu's bottom bar while the table panel is off screen */
-  .floating-table-bar{
-    flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
-    padding:8px 12px;border-radius:12px;background:var(--ink);color:var(--paper);
-  }
-  .floating-table-bar[hidden]{display:none}
-  .floating-table-meta{display:flex;flex-direction:column;gap:1px;min-width:0}
-  .floating-table-count{font-size:14px;font-weight:700}
-  .floating-table-score{font-size:12px;opacity:.85}
-  .floating-jump-btn{
-    flex:0 0 auto;min-height:36px;padding:0 12px;border-radius:8px;border:0;
-    background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:600;cursor:pointer;
-  }
-  .floating-jump-btn:hover{background:var(--accent-dark)}
 
   @media (min-width:560px){
     body{background:#000}
@@ -1008,14 +1019,24 @@
           <button id="cur-native" type="button" aria-pressed="true">¥</button>
           <button id="cur-usd" type="button" aria-pressed="false" aria-label="US dollars">US$</button>
         </div>
+        <button class="rail-table" id="rail-table" type="button">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/><circle cx="12" cy="3" r="1.5"/><circle cx="12" cy="21" r="1.5"/><circle cx="3" cy="12" r="1.5"/><circle cx="21" cy="12" r="1.5"/>
+          </svg>
+          <span id="rail-count">0/2</span>
+          <span class="rail-score" id="rail-score"></span>
+        </button>
       </div>
-      <div class="avatars avatars--menu" id="menu-avatars" role="group" aria-label="Who is choosing"></div>
+      <div class="menu-rail">
+        <div class="avatars avatars--menu" id="menu-avatars" role="group" aria-label="Who is choosing"></div>
+      </div>
 
       <p class="sr-only" id="filter-status" aria-live="polite"></p>
 
       <!-- Round Table Dish Harmony Panel -->
-      <section class="table-panel" id="table-panel" data-expanded="false" aria-label="Your Table Harmony">
-        <button class="table-panel-head" id="table-panel-toggle" type="button" aria-expanded="false" aria-controls="table-panel-body">
+      <dialog class="table-dialog" id="table-dialog" aria-label="Your table">
+      <section class="table-panel" id="table-panel" aria-label="Your Table Harmony">
+        <button class="table-panel-head" id="table-panel-toggle" type="button" aria-label="Close your table">
           <span class="table-panel-title-wrap">
             <span class="table-panel-title">Your Table</span>
             <span class="table-pill" id="table-count-pill">0 dishes</span>
@@ -1023,12 +1044,12 @@
           </span>
           <span class="table-chevron" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-              <path d="M6 9l6 6 6-6"/>
+              <path d="M6 6l12 12M18 6L6 18"/>
             </svg>
           </span>
         </button>
 
-        <div class="table-panel-body" id="table-panel-body" hidden>
+        <div class="table-panel-body" id="table-panel-body">
           <!-- Party Size Stepper & AI Graph Status -->
           <div class="table-controls-row">
             <div class="party-stepper" role="group" aria-label="Party size">
@@ -1050,6 +1071,7 @@
               <div class="table-ring-inner" aria-hidden="true"></div>
               <svg class="table-svg" id="table-svg" viewBox="0 0 330 330" aria-label="Dish recommendation graph"></svg>
               <div class="table-hub" id="table-hub"></div>
+              <div class="table-seats" id="table-seats" aria-hidden="true"></div>
               <div class="table-plates" id="table-plates"></div>
               <div class="fun-fact-card" id="fun-fact-card" hidden aria-live="polite"></div>
             </div>
@@ -1106,6 +1128,7 @@
           </div>
         </div>
       </section>
+      </dialog>
 
       <div id="menu-list"></div>
 
@@ -1113,13 +1136,6 @@
   </main>
   <!-- Shared by the scan and menu screens -->
   <div class="fabs">
-    <div class="floating-table-bar" id="floating-table-bar" hidden>
-      <div class="floating-table-meta">
-        <span class="floating-table-count" id="floating-table-count">0 dishes on table</span>
-        <span class="floating-table-score" id="floating-table-score">Add another dish for harmony</span>
-      </div>
-      <button class="floating-jump-btn" id="floating-jump-btn" type="button">Jump to table</button>
-    </div>
     <div class="chips" id="chips" role="group" aria-label="Menu sections"></div>
     <button class="fab" data-open-map type="button" aria-label="Show restaurant on map" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
     <button class="fab" id="upload-btn" type="button" aria-label="Upload a photo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></button>
@@ -2087,7 +2103,6 @@
   let hoveredPlateId = null;
   let inspectedEdgeKey = null;
   let currentSuggestion = null;
-  let tablePanelInView = true;
 
   function edgeKey(idA, idB) {
     return idA < idB ? idA + '__' + idB : idB + '__' + idA;
@@ -2463,6 +2478,11 @@
    * - Unrecommended pairs (no edge) repel each other.
    * - Keeps all plates comfortably on the circular table and outside the center hub.
    */
+  // Where each diner sits: evenly round the rim, first diner at the top.
+  const SEAT_R = 152;
+  const seatAngle = k => (2 * Math.PI * k) / partySize - Math.PI / 2;
+  const seatXY = k => [165 + SEAT_R * Math.cos(seatAngle(k)), 165 + SEAT_R * Math.sin(seatAngle(k))];
+
   function computeTableLayout(selectedDishes, graph) {
     const CX = 165, CY = 165;
     const BASE_R = 114;
@@ -2471,7 +2491,11 @@
     const n = selectedDishes.length;
 
     const nodes = selectedDishes.map((dish, i) => {
-      const angle = (2 * Math.PI * i) / Math.max(1, n) - Math.PI / 2;
+      // Start in front of whoever picked it (mean of their seat angles); a small nudge keeps one diner's plates apart.
+      const who = dinersOf(dish.id).filter(k => k < partySize);
+      const angle = who.length
+        ? Math.atan2(who.reduce((t, k) => t + Math.sin(seatAngle(k)), 0), who.reduce((t, k) => t + Math.cos(seatAngle(k)), 0)) + (i % 3 - 1) * 0.25
+        : (2 * Math.PI * i) / Math.max(1, n) - Math.PI / 2;
       return {
         dish,
         x: CX + BASE_R * Math.cos(angle),
@@ -2481,10 +2505,17 @@
       };
     });
 
-    if (n <= 2) return nodes;
-
     const iterations = 65;
     for (let iter = 0; iter < iterations; iter++) {
+      // Each plate leans toward the diners who picked it
+      nodes.forEach(node => {
+        dinersOf(node.dish.id).forEach(k => {
+          if (k >= partySize) return;
+          const [sx, sy] = seatXY(k);
+          node.vx += (sx - node.x) * 0.04;
+          node.vy += (sy - node.y) * 0.04;
+        });
+      });
       for (let i = 0; i < n; i++) {
         for (let j = i + 1; j < n; j++) {
           const a = nodes[i];
@@ -2607,14 +2638,10 @@
   /* ROUND TABLE CONTROLLER & RENDERER                                     */
   /* ===================================================================== */
   function setTableExpanded(expanded) {
-    tableExpanded = expanded;
-    const panel = el('table-panel');
-    const toggle = el('table-panel-toggle');
-    const body = el('table-panel-body');
-    panel.dataset.expanded = String(expanded);
-    toggle.setAttribute('aria-expanded', String(expanded));
-    body.hidden = !expanded;
-    updateFloatingTableBar();
+    const box = el('table-dialog');
+    if (expanded && !box.open) box.showModal();
+    if (!expanded && box.open) box.close(); // the 'close' listener keeps tableExpanded in step
+    tableExpanded = box.open;
   }
 
   function setPartySize(next) {
@@ -2665,7 +2692,6 @@
           showToast('Your round table holds up to 10 dishes. Remove one to add another.');
           return;
         }
-        if (!ids.length) setTableExpanded(true);
         ids.push(dishId);
       }
       list.push(selectedDiner);
@@ -2779,20 +2805,22 @@
       '</div>';
   }
 
-  function updateFloatingTableBar() {
-    const bar = el('floating-table-bar');
+  // The rail's table pill: dishes on the table / people at it
+  function updateRailCount() {
     const dishes = getTableDishes();
-    const shouldShow = currentScreen === 'menu' && dishes.length > 0 && (!tableExpanded || !tablePanelInView);
-    bar.hidden = !shouldShow;
-    if (!shouldShow) return;
-
     const summary = getTableHarmonySummary(dishes);
-    el('floating-table-count').textContent =
-      dishes.length + ' / ' + partySize + (partySize === 1 ? ' diner' : ' diners') + ' · on table';
-    el('floating-table-score').textContent = summary.score + '% · ' + summary.verdict;
+    el('rail-count').textContent = dishes.length + '/' + partySize;
+    el('rail-score').textContent = dishes.length ? summary.score + '%' : '';
+    // Shade the pill from red (0%) to green (100%); plain until there's a dish to score
+    el('rail-table').style.background = dishes.length ? 'hsl(' + Math.round(summary.score * 1.2) + ' 62% 38%)' : '';
+    el('rail-table').classList.toggle('is-scored', dishes.length > 0);
+    el('rail-table').title = summary.verdict;
+    el('rail-table').setAttribute('aria-label',
+      'Your table: ' + dishes.length + ' dishes for ' + partySize + ' people. ' + summary.verdict);
   }
 
   function renderRoundTable() {
+    updateRailCount();
     const dishes = getTableDishes();
     const graph = getActiveGraph();
     const summary = getTableHarmonySummary(dishes);
@@ -2852,6 +2880,12 @@
     }
     el('table-svg').innerHTML = svgHtml;
 
+    // The party round the rim (their eyes follow along with the rest)
+    el('table-seats').innerHTML = avatars.slice(0, partySize).map((a, k) => {
+      const [x, y] = seatXY(k);
+      return '<span class="table-seat" style="left:' + (x / 3.3).toFixed(2) + '%;top:' + (y / 3.3).toFixed(2) + '%">' + avatarSvg(a, 0) + '</span>';
+    }).join('');
+
     // Render dish plates
     el('table-plates').innerHTML = coords.map(({ dish, x, y }) => {
       const leftPct = ((x / 330) * 100).toFixed(2);
@@ -2873,7 +2907,6 @@
     markOrderStaleIfNeeded();
     renderOrderButtonState();
     renderOrderBox();
-    updateFloatingTableBar();
   }
 
 
@@ -3132,7 +3165,6 @@
     currentScreen = name;
     window.scrollTo(0, 0);
     document.querySelector('.app').scrollTop = 0; // wide screens scroll inside the phone outline
-    updateFloatingTableBar();
     if (focus) {
       const title = el(SCREENS[name]).querySelector('[data-screen-title]');
       if (title) title.focus({ preventScroll: true });
@@ -3333,7 +3365,6 @@
     hoveredPlateId = null;
     inspectedEdgeKey = null;
     currentSuggestion = null;
-    setTableExpanded(getTableIds(sample.id).length > 0);
     getActiveGraph(sample);
     renderMenuScreen();
     show('menu');
@@ -3513,7 +3544,7 @@
       return (24 + r * Math.cos(t)).toFixed(1) + ',' + (24 + r * Math.sin(t)).toFixed(1);
     }).join(' ');
     return (a.sides ? '<polygon points="' + pts(a.sides) + '"' : '<circle cx="24" cy="24" r="21"') +
-      ' fill="hsl(' + a.hue + ' 72% 58%)" stroke="rgba(0,0,0,.25)" stroke-width="1.5" stroke-linejoin="round"/>';
+      ' fill="hsl(' + a.hue + ' 72% 58%)"/>';
   }
   function avatarSvg(a, delay) {
     const eye = x => '<circle cx="' + x + '" cy="21" r="5.5" fill="#fff"/><circle class="pupil" cx="' + x + '" cy="21" r="2.6" fill="#141414"/>';
@@ -3543,6 +3574,8 @@
     if (selectedDiner >= partySize) selectedDiner = 0;
     dropDinersFrom(partySize); // a diner who left takes their picks with them
     renderDinerPicker();
+    if (currentScreen === 'menu') renderRoundTable(); // seats + rail
+    else updateRailCount();
     lookAt();
   }
 
@@ -3743,8 +3776,10 @@
   el('party-inc').addEventListener('click', () => setPartySize(partySize + 1));
 
   /* Round Table Panel Interactions */
-  el('table-panel-toggle').addEventListener('click', () => {
-    setTableExpanded(!tableExpanded);
+  el('table-panel-toggle').addEventListener('click', () => setTableExpanded(false));
+  el('table-dialog').addEventListener('close', () => { tableExpanded = false; });
+  el('table-dialog').addEventListener('click', event => {
+    if (event.target === el('table-dialog')) setTableExpanded(false); // tap outside
   });
 
   el('table-svg').addEventListener('click', event => {
@@ -3880,18 +3915,7 @@
     }
   });
 
-  el('floating-jump-btn').addEventListener('click', () => {
-    setTableExpanded(true);
-    el('table-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => {
-      tablePanelInView = entries[0].isIntersecting;
-      updateFloatingTableBar();
-    }, { threshold: 0.15 });
-    observer.observe(el('table-panel'));
-  }
+  el('rail-table').addEventListener('click', () => setTableExpanded(true));
 
   el('sheet-toggle-table').addEventListener('click', () => {
     if (!currentDish) return;
