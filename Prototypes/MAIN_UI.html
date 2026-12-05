@@ -173,26 +173,10 @@
     position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;
     font-size:64px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
   }
-  .diners{display:flex;flex-direction:column;gap:var(--s2)}
-  .diner-btns{display:flex;gap:var(--s2)}
-  .diner-btns .chip{flex:1 1 0;justify-content:center;padding:0 4px;font-size:16px;font-weight:600;
-    background:#3b3b3b;border-color:#3b3b3b;color:#d6d6d6}
-  .diner-btns .chip:hover{border-color:#777}
-  .diner-btns .chip[aria-pressed="true"]{background:#1c1c1c;border-color:#d6d6d6;color:#fff}
-  /* Until a number is picked, the options do a human wave to say "pick me" */
-  .diner-btns:not(:has([aria-pressed="true"])) .chip{animation:diner-wave 2.6s ease-in-out infinite}
-  .diner-btns .chip:nth-child(2){animation-delay:.1s}
-  .diner-btns .chip:nth-child(3){animation-delay:.2s}
-  .diner-btns .chip:nth-child(4){animation-delay:.3s}
-  .diner-btns .chip:nth-child(5){animation-delay:.4s}
-  .diner-btns .chip:nth-child(6){animation-delay:.5s}
-  @keyframes diner-wave{
-    0%,35%,100%{transform:none;border-color:#3b3b3b}
-    12%{transform:translateY(-7px) scale(1.06);border-color:#bdbdbd}
-  }
-  @media (prefers-reduced-motion:reduce){ /* no wave: a steady outline instead */
-    .diner-btns:not(:has([aria-pressed="true"])) .chip{animation:none;border-color:#9a9a9a}
-  }
+  /* Loading tip, like a game's loading screen: a kicker, then the fact */
+  .tip{display:flex;flex-direction:column;gap:6px;padding:var(--s2) var(--s3);background:var(--paper-raised);border-radius:var(--r)}
+  .tip-kicker{color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+  .tip-text{line-height:1.45}
   /* Diner avatars: random shapes with eyes that follow the pointer or whatever is scrolling */
   .avatars{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:44px}
   #screen-reading{position:relative;overflow:hidden;padding-bottom:64px}
@@ -218,6 +202,14 @@
     display:grid;place-items:center;padding:3px;border:0;border-radius:50%;cursor:pointer;background:none;transition:transform .15s;
   }
   .avatar-btn .avatar{width:40px;height:40px}
+  /* Under the party: each person taps + to add themselves */
+  .rail-add{
+    display:grid;place-items:center;width:44px;height:44px;margin-top:-12px;padding:0;
+    border:2px dashed var(--muted);border-radius:50%;background:var(--paper-raised);color:var(--ink);
+    font-size:24px;font-weight:700;line-height:1;cursor:pointer;
+  }
+  .rail-add:hover:not(:disabled){border-style:solid;border-color:var(--ink)}
+  .rail-add:disabled{opacity:.4;cursor:not-allowed}
   .avatar-btn[aria-pressed="true"]{transform:scale(1.08);box-shadow:0 0 0 2px var(--ink)}
   .rail-table{
     display:flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;padding:0 14px;
@@ -950,17 +942,10 @@
         <p class="scan-pct" id="scan-pct" aria-hidden="true">0%</p>
       </div>
 
-      <div class="diners" role="group" aria-labelledby="diners-label">
-        <p class="status" id="diners-label">How many are eating?</p>
-        <div class="diner-btns" id="diner-btns">
-          <button class="chip" type="button" data-diners="1" aria-pressed="false">1</button>
-          <button class="chip" type="button" data-diners="2" aria-pressed="false">2</button>
-          <button class="chip" type="button" data-diners="3" aria-pressed="false">3</button>
-          <button class="chip" type="button" data-diners="4" aria-pressed="false">4</button>
-          <button class="chip" type="button" data-diners="5" aria-pressed="false">5</button>
-          <button class="chip" type="button" data-diners="6" aria-pressed="false" aria-label="6 or more">More</button>
-        </div>
-      </div>
+      <p class="tip" aria-live="polite">
+        <span class="tip-kicker" id="tip-kicker">Tip</span>
+        <span class="tip-text" id="tip-text"></span>
+      </p>
 
       <div class="progress-block">
         <p class="status" id="reading-status" aria-live="polite">Reading dish 1 of 11…</p>
@@ -1048,6 +1033,7 @@
       </div>
       <div class="menu-rail">
         <div class="avatars avatars--menu" id="menu-avatars" role="group" aria-label="Who is choosing"></div>
+        <button class="rail-add" id="add-diner" type="button" aria-label="Add yourself to the party">+</button>
       </div>
 
       <p class="sr-only" id="filter-status" aria-live="polite"></p>
@@ -1283,6 +1269,7 @@
       native: '夜市小吃车',
       meta: 'Chinese · street cart',
       photo: 'assets/sample-night-cart.jpg',
+      bands: [[10,14,14],[245,77,47],[246,172,149]], // extractPalette() of the photo, for file:// where its pixels can't be read
       yelp: 'https://www.yelp.com/search?find_desc=Chinese+street+food',
       photoAlt: 'red night-market cart sign with Chinese dish names in yellow',
       langLabel: '中文',
@@ -1421,6 +1408,7 @@
       native: '日本再生酒場',
       meta: 'Tokyo · grilled offal',
       photo: 'assets/sample-tokyo-menu.jpg',
+      bands: [[202,136,14],[81,42,6],[235,211,178]], // extractPalette() of the photo, for file:// where its pixels can't be read
       yelp: 'https://www.yelp.com/search?find_desc=Nippon+Saisei+Sakaba&find_loc=Tokyo%2C+Japan',
       photoAlt: 'handwritten izakaya menu clipped to a leather board',
       langLabel: '日本語',
@@ -1715,6 +1703,7 @@
       meta: 'Chinese · lunch menu',
       currency: '$',
       photo: 'assets/sample-lunch.jpg',
+      bands: [[82,71,55],[116,102,80],[230,218,202]], // extractPalette() of the photo, for file:// where its pixels can't be read
       yelp: 'https://www.yelp.com/search?find_desc=Cantonese+lunch',
       photoAlt: 'printed lunch specials slip with Chinese and English dish names on a dark patterned table',
       langLabel: '中文',
@@ -1985,11 +1974,11 @@
 
   function applyPalette(img) {
     let bands;
-    try { bands = extractPalette(img); } catch (err) {
-      console.warn('Palette: photo pixels unreadable, keeping default colours. Serve over http, not file://.', err);
-      return;
+    try { bands = extractPalette(img).map(b => b.rgb); } catch (err) { // file:// taints the canvas
+      bands = SAMPLES.find(sample => img.src.endsWith(sample.photo))?.bands;
+      if (!bands) return console.warn('Palette: photo pixels unreadable, keeping default colours.', err);
     }
-    let [paper, surface, accent] = bands.map(b => b.rgb);
+    let [paper, surface, accent] = bands;
     const dark = contrast(paper, WHITE) > contrast(paper, BLACK);
     const ink = dark ? LIGHT : DARK;
     const muted = () => mix(ink, paper, 0.3);
@@ -2035,7 +2024,7 @@
   const PHOTOS = window.DISH_PHOTOS || {};
   const safeUrl = url => /^https?:\/\//i.test(url) ? url : '#'; // credits come from a third-party API
   const dishPicture = dish => PHOTOS[dish.id]
-    ? '<img src="' + esc(PHOTOS[dish.id].src) + '" alt="" loading="lazy">'
+    ? '<img src="' + esc(PHOTOS[dish.id].src) + '" alt="">'
     : ''; // scraped photos only: no photo, empty tile
 
   // Pair weight: +2 for a dish's first listed pairing, +1 for its second (both ways),
@@ -2685,7 +2674,8 @@
     el('party-count').textContent = String(partySize);
     el('party-dec').disabled = partySize <= 1;
     el('party-inc').disabled = partySize >= 10;
-    if (dinersPicked || currentScreen !== 'reading') syncAvatars();
+    el('add-diner').disabled = partySize >= 10;
+    syncAvatars();
     renderRoundTable();
   }
 
@@ -3425,7 +3415,41 @@
   }
 
   /* Loading bubbles: each one pops in, shoves its neighbours and bounces off them and the walls. */
-  const READ_MS = 1300;   // whole loading screen, any menu size (plus 200 ms on "Found all")
+  const READ_MS = 3500;   // whole loading screen, any menu size (plus 200 ms on "Found all"): long enough to read a tip
+
+  // Loading tips, one per scan, about the place, the trip or the language.
+  // ponytail: the swear words are a joke placeholder; swap in real tips before anyone outside the team sees it.
+  const SWEAR = 'Swear word of the day';
+  const TIPS = {
+    cart: [
+      ['Tip', 'Night markets (夜市 yèshì) run late. The stall with the longest queue is the one to join.'],
+      ['Language', 'Mandarin has four tones: mā is mother, mǎ is horse, mà is to scold. Order carefully.'],
+      ['Etiquette', 'Never stand chopsticks upright in rice: it looks like incense at a funeral. Lay them across the bowl.'],
+      ['Language', '好吃 (hǎochī) means "delicious". Say it to the cook and watch them grin.'],
+      [SWEAR, '靠 (kào): literally "to lean on", used like "damn!". For when the chilli hits.'],
+      [SWEAR, '笨蛋 (bèndàn): "stupid egg", i.e. idiot. Save it for friends who order the mild one.'],
+    ],
+    tokyo: [
+      ['Tip', 'Izakaya often bring an お通し (otōshi), a small starter you didn\'t order. It\'s the cover charge.'],
+      ['Etiquette', 'Say 乾杯 (kanpai!) before the first sip, and pour for others, never for yourself.'],
+      ['Language', 'すみません (sumimasen) calls the server over. Loud is fine: it\'s an izakaya.'],
+      ['Etiquette', 'No tipping in Japan. Leave money behind and someone may run after you to return it.'],
+      [SWEAR, 'くそ (kuso): "crap!". For when your yakitori hits the floor.'],
+      [SWEAR, 'ちくしょう (chikushō): "dammit!", literally "beast". For the last skewer someone else took.'],
+    ],
+    lunch: [
+      ['Fun fact', 'General Tso\'s chicken was invented in 1950s Taiwan by chef Peng Chang-kuei, not in Hunan.'],
+      ['Fun fact', 'Fortune cookies are American, most likely brought to California by Japanese immigrants.'],
+      ['Language', '买单 (mǎidān) means "the bill, please".'],
+      [SWEAR, '他妈的 (tā mā de): "damn it", literally "his mother\'s". Maybe not to the waiter.'],
+    ],
+  };
+  function showTip(sample) {
+    const tips = TIPS[sample.id] || TIPS.cart;
+    const [kicker, text] = tips[Math.floor(Math.random() * tips.length)];
+    el('tip-kicker').textContent = kicker;
+    el('tip-text').textContent = text;
+  }
   const BUBBLE_MS = 20;   // a new bubble this often
   const POP_S = 0.25;     // time for a bubble to reach full size
 
@@ -3526,14 +3550,13 @@
     const sample = selectedSample;
 
     el('reading-source').textContent = sample.name + ' · ' + sample.meta;
-    dinersPicked = false;
-    scanDone = null;
-    avatars = []; // a fresh, random party (and an empty table) for every scan
+    avatars = []; // a fresh party of one (and an empty table) for every scan: the others add themselves
     selectedDiner = 0;
     tableBySample[sample.id] = [];
     dinersBySample[sample.id] = {};
     document.querySelectorAll('.avatars').forEach(box => { box.textContent = ''; });
-    renderDinerButtons();
+    setPartySize(1);
+    showTip(sample);
     el('scan-pct').textContent = '0%';
     show('reading');
     runBubbles(run);
@@ -3555,7 +3578,7 @@
       el('scan-pct').textContent = Math.round(n / total * 100) + '%';
       el('reading-status').textContent = n < total
         ? 'Reading dish ' + (n + 1) + ' of ' + total + '…'
-        : 'Found all ' + total + ' dishes.' + (dinersPicked ? '' : ' Pick how many are eating.');
+        : 'Found all ' + total + ' dishes.';
 
       if (n >= total) {
         cancelScanTimer();
@@ -3563,8 +3586,7 @@
           if (run !== scanRun) return;
           lastScanned = sample;
           renderRecent();
-          scanDone = sample;
-          openWhenReady();
+          if (currentScreen === 'reading') openScannedSample(sample);
         }, 200);
       }
     }, READ_MS / total);
@@ -3647,25 +3669,12 @@
     }
   }, { capture: true, passive: true });
 
-  // The menu opens once the scan has finished and the diner count is picked, in either order.
-  let dinersPicked = false;
-  let scanDone = null;
-  function openWhenReady() {
-    if (scanDone && dinersPicked && currentScreen === 'reading') openScannedSample(scanDone);
-  }
-  function renderDinerButtons() {
-    el('diner-btns').querySelectorAll('[data-diners]').forEach(btn => {
-      const n = Number(btn.dataset.diners);
-      btn.setAttribute('aria-pressed', String(dinersPicked && (n === 6 ? partySize >= 6 : partySize === n)));
-    });
-  }
-  el('diner-btns').addEventListener('click', event => {
-    const btn = event.target.closest('[data-diners]');
-    if (!btn) return;
-    dinersPicked = true;
-    setPartySize(Number(btn.dataset.diners)); // "More" starts at 6; the table's stepper goes to 10
-    renderDinerButtons();
-    setTimeout(openWhenReady, 700); // long enough to see the party pop in
+  // Each person adds themselves from the menu: the + under the party, and they become the one choosing.
+  el('add-diner').addEventListener('click', () => {
+    setPartySize(partySize + 1);
+    selectedDiner = partySize - 1;
+    renderDinerPicker();
+    updateTableButtons();
   });
 
   function cancelScan() {
@@ -3727,7 +3736,7 @@
       return;
     }
     const row = event.target.closest('[data-dish]');
-    if (row && !dialog.open) openDish(row.dataset.dish);
+    if (row && !dialog.open) openDish(row.dataset.dish); // rows keep turning to their matches behind it
   });
 
   // Carousel sync: when the row the user moved settles, every other row turns to the dish that
@@ -3735,6 +3744,9 @@
   const menuList = el('menu-list');
   let driver = null;
   let settleTimer = null;
+  // Rows this code is turning to a match, and where to: a click on one doesn't make it drive, and a
+  // click that stops it midway (a pointerdown cuts a smooth scroll short) doesn't strand it there.
+  const autoRows = new Map();
   const stride = row => (row.children.length > 1 && row.children[1].offsetLeft - row.children[0].offsetLeft) || 1; // 1 while hidden
   const centred = row => Math.min(row.children.length - 1, Math.round(row.scrollLeft / stride(row)));
   const dishAt = (row, i) => activeSample.dishes.find(d => d.id === row.children[i].firstChild.dataset.dish);
@@ -3746,37 +3758,49 @@
   }
   let markTimer = null;
 
+  function unmatch(li) {
+    li.classList.remove('is-match');
+    li.firstChild.removeAttribute('aria-description');
+  }
   function syncRows(from) {
     const dish = dishAt(from, centred(from));
     const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    menuList.querySelectorAll('.is-match').forEach(li => {
-      li.classList.remove('is-match');
-      li.firstChild.removeAttribute('aria-description');
-    });
     menuList.querySelectorAll('.dish-list').forEach(row => {
-      if (row === from) return;
+      if (row === from) return row.querySelectorAll('.is-match').forEach(unmatch);
       const here = centred(row);
       let best = here, bestW = 0; // no partner in this row: stay put
       [...row.children].forEach((li, i) => {
         const w = pairWeight(dish, dishAt(row, i));
         if (w > bestW || (w && w === bestW && Math.abs(i - here) < Math.abs(best - here))) [best, bestW] = [i, w];
       });
-      if (bestW) { // star the dish that goes with the one being looked at
+      // Star the dish that goes with the one being looked at. Only touch stars that change:
+      // re-adding the class restarts the ★ pop, which flickers on every settle.
+      [...row.children].forEach((li, i) => { if (!(bestW && i === best)) unmatch(li); });
+      if (bestW) {
         row.children[best].classList.add('is-match');
         row.children[best].firstChild.setAttribute('aria-description', 'Goes with ' + names(dish).primary);
       }
+      if (best !== here) autoRows.set(row, best * stride(row));
       row.scrollTo({ left: best * stride(row), behavior });
     });
   }
-  ['pointerdown', 'wheel', 'touchstart', 'focusin'].forEach(type => menuList.addEventListener(type, event => {
+  ['pointerdown', 'wheel', 'touchstart', 'touchmove', 'focusin'].forEach(type => menuList.addEventListener(type, event => {
     driver = event.target.closest('.dish-list');
+    if (type === 'wheel' || type === 'touchmove') autoRows.delete(driver); // a real swipe takes the row back
   }, { passive: true }));
   menuList.addEventListener('scroll', event => { // scroll doesn't bubble: listen in the capture phase
     clearTimeout(markTimer);
-    markTimer = setTimeout(() => menuList.querySelectorAll('.dish-list').forEach(markCentred), 120);
-    if (event.target !== driver) return;
+    markTimer = setTimeout(() => {
+      menuList.querySelectorAll('.dish-list').forEach(markCentred);
+      autoRows.forEach((left, row) => { // every row has come to rest: finish any turn cut short
+        if (!row.isConnected || Math.abs(row.scrollLeft - left) < 2) autoRows.delete(row); // redrawn, or there
+        else row.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      });
+    }, 120);
+    if (event.target !== driver || autoRows.has(driver)) return;
+    const from = driver; // not whichever row is clicked in the next 120 ms
     clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => syncRows(driver), 120);
+    settleTimer = setTimeout(() => syncRows(from), 120);
   }, true);
 
   el('dish-pairings').addEventListener('click', event => {
