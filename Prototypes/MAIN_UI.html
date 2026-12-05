@@ -197,13 +197,13 @@
     height:0;margin:0 0 calc(-1 * var(--s3)) calc(-1 * var(--s3) + 4px);
   }
   /* Two pills in the page's own colour: the party, then the table */
-  .avatars--menu{background:var(--paper);border-radius:999px}
+  .avatars--menu{background:var(--paper-raised);border-radius:999px} /* same as the other pills */
   .menu-rail>*{flex-shrink:0} /* the rail is 0 tall: without this the pills collapse onto each other */
   .avatars--menu{flex-direction:column;flex-wrap:nowrap;gap:4px;min-height:0;padding:4px}
   .avatar-btn{
     display:grid;place-items:center;padding:3px;border:0;border-radius:50%;cursor:pointer;background:none;transition:transform .15s;
   }
-  .avatar-btn .avatar{width:34px;height:34px}
+  .avatar-btn .avatar{width:40px;height:40px}
   .avatar-btn[aria-pressed="true"]{transform:scale(1.08);box-shadow:0 0 0 2px var(--ink)}
   .rail-table{
     display:flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;padding:0 14px;
@@ -884,6 +884,10 @@
     .pupil{transition:none}
     .table-plate,.table-plate-disc,.harmony-edge-line{transition:none}
   }
+  /* Round controls everywhere. The header's back, map and export buttons stay square. */
+  .btn,.btn-ghost,.btn-mini,.chip,.seg,.tag,.party-stepper,.toast,.order-close-btn,.sheet-close,.capture-hint{border-radius:999px}
+  .party-btn,.sheet-close,.order-close-btn{border-radius:50%}
+  .fabs .chip{border:0} /* bottom filters: no outline */
 </style>
 </head>
 <body>
@@ -1978,10 +1982,26 @@
     const tan = push(mix(surface, paper, 0.5), ink, paper, 4.5);
     accent = push(accent, paper, ink, 3);
     const onAccent = contrast(accent, WHITE) > contrast(accent, BLACK) ? WHITE : BLACK;
+    // Pills, chips and cards sit on paper-raised: lift it until it stands apart from the page (≥ 1.4:1),
+    // but never so far that muted text on it drops below 4.5:1. If lifting can't get there (a light page that
+    // can't go lighter, a mid-dark page whose muted text is already at the limit), sink it instead.
+    const MIN_RAISED = 1.4;
+    const lift = to => {
+      let best = mix(paper, to, 0.07);
+      for (let t = 0.07; t <= 1.001; t += 0.03) {
+        const c = mix(paper, to, t);
+        if (contrast(muted(), c) < 4.5) break;
+        best = c;
+        if (contrast(c, paper) >= MIN_RAISED) break;
+      }
+      return best;
+    };
+    let raised = lift(dark ? LIGHT : WHITE);
+    if (contrast(raised, paper) < MIN_RAISED) raised = lift(dark ? BLACK : ink);
 
     const tokens = {
       paper, ink, tan, accent,
-      'paper-raised': mix(paper, dark ? LIGHT : WHITE, dark ? 0.07 : 0.5),
+      'paper-raised': raised,
       muted: muted(),
       line: mix(paper, ink, 0.15),
       'tan-soft': mix(tan, paper, 0.5),
@@ -1992,6 +2012,7 @@
     Object.entries(tokens).forEach(([name, c]) => root.setProperty('--' + name, hex(c)));
     root.colorScheme = dark ? 'dark' : 'light';
 
+    console.assert(contrast(raised, paper) >= MIN_RAISED && contrast(muted(), raised) >= 4.5, 'Raised contrast', hex(raised), contrast(raised, paper).toFixed(2));
     console.assert(contrast(muted(), paper) >= 4.5 && contrast(tan, ink) >= 4.5 &&
       contrast(accent, paper) >= 3 && contrast(accent, onAccent) >= 4.5, 'Palette contrast', tokens);
   }
