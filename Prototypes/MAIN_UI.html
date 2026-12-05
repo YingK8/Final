@@ -179,6 +179,20 @@
     background:#3b3b3b;border-color:#3b3b3b;color:#d6d6d6}
   .diner-btns .chip:hover{border-color:#777}
   .diner-btns .chip[aria-pressed="true"]{background:#1c1c1c;border-color:#d6d6d6;color:#fff}
+  /* Until a number is picked, the options do a human wave to say "pick me" */
+  .diner-btns:not(:has([aria-pressed="true"])) .chip{animation:diner-wave 2.6s ease-in-out infinite}
+  .diner-btns .chip:nth-child(2){animation-delay:.1s}
+  .diner-btns .chip:nth-child(3){animation-delay:.2s}
+  .diner-btns .chip:nth-child(4){animation-delay:.3s}
+  .diner-btns .chip:nth-child(5){animation-delay:.4s}
+  .diner-btns .chip:nth-child(6){animation-delay:.5s}
+  @keyframes diner-wave{
+    0%,35%,100%{transform:none;border-color:#3b3b3b}
+    12%{transform:translateY(-7px) scale(1.06);border-color:#bdbdbd}
+  }
+  @media (prefers-reduced-motion:reduce){ /* no wave: a steady outline instead */
+    .diner-btns:not(:has([aria-pressed="true"])) .chip{animation:none;border-color:#9a9a9a}
+  }
   /* Diner avatars: random shapes with eyes that follow the pointer or whatever is scrolling */
   .avatars{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:44px}
   #screen-reading{position:relative;overflow:hidden;padding-bottom:64px}
@@ -337,11 +351,11 @@
   }
   .card-text .dish-name{
     display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
-    color:#fff;font-size:15px;line-height:1.25;
+    color:#fff;font-size:16px;font-weight:700;line-height:1.2;margin-bottom:3px; /* heading: brightest, biggest */
   }
   .card-text :is(.dish-sub,.dish-taste){
     overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
-    color:rgba(255,255,255,.82);font-size:12px;line-height:1.3;
+    color:rgba(255,255,255,.62);font-size:12px;font-weight:400;line-height:1.3; /* details: grey, ≈6:1 on the shade */
   }
   /* + on the centred card (and a check on any dish already on the table) */
   .dish-add{
@@ -428,11 +442,12 @@
     padding:2px 10px;border:1px solid var(--line);border-radius:var(--r);
     font-size:14px;background:var(--paper-raised);
   }
+  /* Section headings in full ink (white on dark menus); the text under them grey */
   .sheet-section h3{
-    margin-bottom:var(--s1);
-    font-size:14px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+    margin-bottom:var(--s1);color:var(--ink);
+    font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
   }
-  .sheet-section p{line-height:1.5}
+  .sheet-section p{line-height:1.5;color:var(--muted)}
   .pairings{display:flex;flex-direction:column;gap:var(--s2)}
   .pairing{
     display:flex;align-items:center;justify-content:space-between;gap:12px;
