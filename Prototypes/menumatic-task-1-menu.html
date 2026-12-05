@@ -176,12 +176,41 @@
   }
   .diners{display:flex;flex-direction:column;gap:var(--s2)}
   .diner-btns{display:flex;gap:var(--s2)}
-  .diner-btns .chip{flex:1 1 0;justify-content:center;padding:0 4px;font-size:16px;font-weight:600}
+  .diner-btns .chip{flex:1 1 0;justify-content:center;padding:0 4px;font-size:16px;font-weight:600;
+    background:#3b3b3b;border-color:#3b3b3b;color:#d6d6d6}
+  .diner-btns .chip:hover{border-color:#777}
+  .diner-btns .chip[aria-pressed="true"]{background:#1c1c1c;border-color:#d6d6d6;color:#fff}
   /* Diner avatars: random shapes with eyes that follow the pointer or whatever is scrolling */
   .avatars{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:44px}
+  #screen-reading{position:relative;overflow:hidden;padding-bottom:64px}
+  #reading-avatars{
+    position:absolute;left:0;right:0;bottom:0;height:40px;overflow:hidden;
+    flex-wrap:nowrap;justify-content:center;align-items:flex-start;gap:6px;min-height:0;pointer-events:none;
+  }
+  #reading-avatars .avatar{flex:0 0 auto;width:60px;height:60px;animation-name:avatar-peep}
+  @keyframes avatar-peep{from{transform:translateY(105%)}}
   .avatar{width:44px;height:44px;overflow:visible;animation:avatar-pop .5s cubic-bezier(.3,1.7,.6,1) var(--d,0ms) both}
-  .menu-tools .avatars{flex:1;min-width:0}
-  .menu-tools .avatar{width:36px;height:36px}
+  /* Menu: the party stays on the left edge, centred top to bottom; tap a diner to choose who the + adds for.
+     A zero-height sticky box at top:50% with its column centred on it, so it takes no room in the page. */
+  .avatars--menu{
+    position:sticky;top:50%;z-index:6;align-self:flex-start;
+    flex-direction:column;flex-wrap:nowrap;justify-content:center;gap:6px;
+    height:0;min-height:0;margin:0 0 calc(-1 * var(--s3)) calc(-1 * var(--s3) + 4px);
+  }
+  .avatar-btn{
+    display:grid;place-items:center;padding:3px;border:0;border-radius:50%;cursor:pointer;
+    background:color-mix(in srgb,var(--paper) 88%,transparent);box-shadow:0 2px 8px rgba(0,0,0,.25);transition:transform .15s;
+  }
+  .avatar-btn .avatar{width:34px;height:34px}
+  .avatar-btn[aria-pressed="true"]{transform:translateX(3px);box-shadow:0 0 0 2px var(--ink),0 2px 8px rgba(0,0,0,.25)}
+  /* Who added a dish: their shape, top right of the photo (under the ★ when it's a match) */
+  .card-tags{
+    position:absolute;top:6px;right:6px;display:flex;flex-direction:column;align-items:center;gap:3px;
+    max-height:calc(100% - 64px);padding:5px 3px;border-radius:999px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);
+  }
+  .card-tags:empty{display:none}
+  li.is-match .card-tags{top:40px;right:8px} /* under the ★ circle */
+  .diner-tag{width:18px;height:18px}
   .pupil{transition:transform .12s ease-out}
   @keyframes avatar-pop{from{transform:scale(0) rotate(-25deg);opacity:0}}
   .capture--scan::before{
@@ -238,7 +267,7 @@
 
   /* Menu tools */
   .menu-tools{
-    display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);
+    display:flex;align-items:center;justify-content:flex-start;gap:var(--s2);
   }
 
   /* Chips: menu screen only, in the bottom bar */
@@ -258,6 +287,7 @@
   /* Menu list */
   .menu-section{margin-top:12px;padding-top:var(--s2);border-top:1px solid var(--line);scroll-margin-top:132px}
   .menu-section:first-child{margin-top:0;border-top:0;padding-top:0}
+  .section-native{text-transform:none;letter-spacing:0;font-weight:500;opacity:.75;margin-left:4px}
   .section-title{
     margin-bottom:var(--s1);
     text-align:center;font-size:14px;font-weight:600;
@@ -305,8 +335,8 @@
   /* ★ on the dish that goes with the centred one in the row being scrolled */
   li.is-match .dish-card::after{
     content:"★";position:absolute;top:6px;right:6px;display:grid;place-items:center;
-    width:30px;height:30px;border-radius:50%;background:#F5B700;color:#3A2A00;
-    font-size:18px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.35);
+    width:28px;height:28px;border-radius:50%;background:#fff;color:#E0A800;
+    font-size:18px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.3);
     animation:avatar-pop .4s cubic-bezier(.3,1.7,.6,1) both;
   }
   li.is-match .dish-card{box-shadow:0 0 0 3px #F5B700}
@@ -335,28 +365,29 @@
   .recent-meta{display:block}
   .chev{font-size:20px;line-height:1;color:var(--muted)}
   /* Dish sheet */
-  dialog{
-    position:fixed;inset:auto 0 0 0;
-    width:100%;max-width:480px;
+  dialog{ /* a floating card with the screen showing around it, not a full-height sheet */
+    position:fixed;inset:auto var(--s3) calc(18dvh + env(safe-area-inset-bottom)) var(--s3); /* a band below to tap off */
+    width:auto;max-width:440px;
     margin:0 auto;padding:0;border:0;
     max-height:none;background:transparent;color:var(--ink);
   }
   dialog::backdrop{background:rgba(0,0,0,.58)}
   .sheet{
     display:flex;flex-direction:column;
-    max-height:92dvh;background:var(--paper-raised);
-    border-radius:var(--r) var(--r) 0 0;
+    max-height:min(68dvh,620px);background:var(--paper-raised);
+    border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);
     overflow:hidden;
   }
   .sheet-hero{
     position:relative;flex:0 0 auto;
     display:grid;place-items:center;
-    height:150px;background:var(--tan);
+    height:130px;background:var(--tan);
   }
   .sheet-hero .char{font-size:64px;font-weight:700;line-height:1}
   .thumb svg{width:100%;height:100%}
   .sheet-hero .char:has(img){position:absolute;inset:0}
   .sheet-hero img,.thumb img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+  #dish-credit{font-size:11px;line-height:1.4;opacity:.7} /* last thing in the card, quiet */
   #dish-credit a{color:inherit}
   .sheet-hero--map{flex:0 1 auto;height:min(56dvh,400px);min-height:120px}
   .map-slot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:var(--s2);color:var(--ink);text-decoration:none}
@@ -694,6 +725,83 @@
     font-size:13px;line-height:1.45;overflow-x:auto;
   }
   .code-snippet{margin:0}
+  /* ===== Native-language order (from menumate_reverse_translations.html) ===== */
+  .table-actions{flex-wrap:wrap}
+  .table-actions .btn-mini{flex:1 1 auto}
+  .table-actions .btn-order-native{flex:2 1 160px}
+
+  /* ===================================================================== */
+  /* NATIVE ORDER SYNTHESIS BOX                                            */
+  /* ===================================================================== */
+  .order-box{
+    display:flex;flex-direction:column;gap:10px;
+    padding:12px;
+    border-radius:var(--r);
+    background:var(--paper);
+    border:1.5px solid var(--accent);
+    box-shadow:0 4px 14px rgba(30,23,18,.08);
+  }
+  .order-box-head{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .order-box-title-wrap{
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;
+  }
+  .order-box-title{
+    font-size:14px;font-weight:700;color:var(--ink);
+  }
+  .order-source-badge{
+    display:inline-flex;align-items:center;
+    padding:1px 7px;border-radius:999px;
+    font-size:11px;font-weight:600;
+    background:var(--tan-soft);color:var(--muted);
+    border:1px solid var(--line);
+  }
+  .order-source-badge--ai{
+    background:rgba(46,125,91,.13);color:var(--harmony-great);
+    border-color:rgba(46,125,91,.35);
+  }
+  .order-close-btn{
+    display:grid;place-items:center;
+    width:30px;height:30px;flex:0 0 auto;
+    border:1px solid var(--line);border-radius:8px;
+    background:var(--paper-raised);color:var(--ink);
+    cursor:pointer;font-size:16px;line-height:1;
+  }
+  .order-close-btn:hover{background:var(--tan-soft)}
+
+  .order-stale-banner{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:7px 10px;border-radius:8px;
+    background:rgba(200,75,49,.1);border:1px solid rgba(200,75,49,.32);
+    font-size:12px;color:var(--ink);
+  }
+  .order-textarea{
+    width:100%;
+    min-height:108px;
+    padding:12px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    background:var(--paper-raised);
+    color:var(--ink);
+    font-size:18px;
+    line-height:1.6;
+    font-weight:500;
+    resize:vertical;
+  }
+  .order-textarea:focus{
+    outline:2px solid var(--accent);
+    outline-offset:1px;
+  }
+  .order-helpers{
+    display:flex;flex-direction:column;gap:4px;
+    font-size:12px;line-height:1.45;color:var(--muted);
+  }
+  .order-helpers strong{color:var(--ink);font-weight:600}
+  .order-box-actions{
+    display:flex;gap:8px;
+  }
+  .order-box-actions .btn-mini{flex:1}
   .pname{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .sheet-footer{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .table-plate-disc{overflow:hidden}
@@ -716,8 +824,8 @@
   @media (min-width:560px){
     body{background:#000}
     .app,.sample-bar{width:100%;max-width:480px;margin:0 auto}
-    dialog{bottom:24px}
-    .sheet{border-radius:var(--r);max-height:min(92dvh,760px)}
+    dialog{bottom:18dvh}
+    .sheet{max-height:min(68dvh,620px)}
   }
   @media (min-width:760px){
     /* Phone outline: the app scrolls inside a 390px-wide screen with a 12px frame */
@@ -730,9 +838,9 @@
     }
     .app::-webkit-scrollbar{display:none}
     .screen{min-height:var(--view-h)}
-    dialog{width:390px;bottom:calc((100dvh - var(--view-h)) / 2)}
+    dialog{left:0;right:0;width:358px;bottom:calc((100dvh - var(--view-h)) / 2 + var(--view-h) * .18)}
     dialog::backdrop{inset:0;margin:auto;width:390px;height:var(--view-h);border-radius:36px}
-    .sheet{border-radius:var(--r) var(--r) 36px 36px;max-height:calc(var(--view-h) * .92)}
+    .sheet{max-height:calc(var(--view-h) * .68)}
 
     /* Sample list: right-aligned against the left edge of the phone, on every screen */
     .sample-bar,body:has(#screen-scan[hidden]) .sample-bar{
@@ -822,7 +930,6 @@
           <button class="chip" type="button" data-diners="5" aria-pressed="false">5</button>
           <button class="chip" type="button" data-diners="6" aria-pressed="false" aria-label="6 or more">More</button>
         </div>
-        <div class="avatars" id="reading-avatars" aria-hidden="true"></div>
       </div>
 
       <div class="progress-block">
@@ -833,6 +940,7 @@
           <span id="reading-graph-text">Building pairing graph &amp; fun facts in parallel…</span>
         </div>
       </div>
+      <div class="avatars" id="reading-avatars" aria-hidden="true"></div>
     </section>
 
     <!-- 3 · Unreadable menu -->
@@ -892,12 +1000,16 @@
       </header>
 
       <div class="menu-tools">
-        <div class="avatars" id="menu-avatars" aria-hidden="true"></div>
         <div class="seg" role="group" aria-label="Menu language">
           <button id="lang-en" type="button" aria-pressed="true">EN</button>
           <button id="lang-native" type="button" aria-pressed="false">中文</button>
         </div>
+        <div class="seg" role="group" aria-label="Price currency" id="cur-seg">
+          <button id="cur-native" type="button" aria-pressed="true">¥</button>
+          <button id="cur-usd" type="button" aria-pressed="false" aria-label="US dollars">US$</button>
+        </div>
       </div>
+      <div class="avatars avatars--menu" id="menu-avatars" role="group" aria-label="Who is choosing"></div>
 
       <p class="sr-only" id="filter-status" aria-live="polite"></p>
 
@@ -954,8 +1066,43 @@
           <div id="table-suggestion" hidden></div>
 
           <div class="table-actions">
-            <button class="btn-mini btn-mini--accent" id="table-suggest-btn" type="button">Suggest next</button>
+            <button class="btn-mini btn-mini--accent btn-order-native" id="table-order-btn" type="button" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+              </svg>
+              <span id="table-order-btn-label">Order in 中文</span>
+            </button>
+            <button class="btn-mini" id="table-suggest-btn" type="button">Suggest next</button>
             <button class="btn-mini" id="table-clear-btn" type="button">Clear</button>
+          </div>
+
+          <!-- Synthesized Native Order Text Box -->
+          <div class="order-box" id="order-box" hidden aria-live="polite">
+            <div class="order-box-head">
+              <div class="order-box-title-wrap">
+                <span class="order-box-title" id="order-box-title">Order in 中文 · Party of 2</span>
+                <span class="order-source-badge" id="order-source-badge">Local template</span>
+              </div>
+              <button class="order-close-btn" id="order-close-btn" type="button" aria-label="Close order box">×</button>
+            </div>
+
+            <div class="order-stale-banner" id="order-stale-banner" hidden>
+              <span>Table updated — tap Regenerate to refresh the order</span>
+              <button class="btn-mini" id="order-stale-refresh-btn" type="button">Refresh</button>
+            </div>
+
+            <label class="sr-only" for="order-textarea">Synthesized order in native menu language</label>
+            <textarea id="order-textarea" class="order-textarea" rows="4" spellcheck="false"></textarea>
+
+            <div class="order-helpers">
+              <p id="order-roman-row"><strong>Pronunciation:</strong> <span id="order-roman"></span></p>
+              <p id="order-english-row"><strong>English:</strong> <span id="order-english"></span></p>
+            </div>
+
+            <div class="order-box-actions">
+              <button class="btn-mini btn-mini--accent" id="order-copy-btn" type="button">Copy order</button>
+              <button class="btn-mini" id="order-regen-btn" type="button">Regenerate</button>
+            </div>
           </div>
         </div>
       </section>
@@ -992,7 +1139,6 @@
       </button>
     </div>
     <div class="sheet-body">
-      <p class="t-sm muted" id="dish-credit" hidden></p>
       <div class="sheet-head">
         <h2 class="sheet-title" id="dish-title" tabindex="-1">Dish</h2>
         <p class="sheet-sub" id="dish-sub"></p>
@@ -1019,6 +1165,7 @@
         <div class="pairings" id="dish-pairings"></div>
       </section>
       <p class="allergens" id="dish-allergens"></p>
+      <p class="muted" id="dish-credit" hidden></p>
     </div>
     <footer class="sheet-footer">
       <button class="btn btn-primary" id="sheet-toggle-table" type="button">Add to table</button>
@@ -1105,9 +1252,9 @@
       photoAlt: 'red night-market cart sign with Chinese dish names in yellow',
       langLabel: '中文',
       sections: [
-        { id: 'griddle', label: 'From the griddle', short: 'Griddle' },
-        { id: 'ricenoodles', label: 'Rice noodles', short: 'Soups' },
-        { id: 'sides', label: 'Street sides', short: 'Sides' }
+        { id: 'griddle', native: '烧烤', label: 'From the griddle', short: 'Griddle' },
+        { id: 'ricenoodles', native: '米线', label: 'Rice noodles', short: 'Soups' },
+        { id: 'sides', native: '小吃', label: 'Street sides', short: 'Sides' }
       ],
       dishes: [
         {
@@ -1243,10 +1390,10 @@
       photoAlt: 'handwritten izakaya menu clipped to a leather board',
       langLabel: '日本語',
       sections: [
-        { id: 'head', label: 'Head & throat', short: 'Head' },
-        { id: 'offal', label: 'Offal', short: 'Offal' },
-        { id: 'rare', label: 'Rare cuts', short: 'Rare' },
-        { id: 'cuts', label: 'Cuts & set', short: 'Cuts' }
+        { id: 'head', native: '頭・のど', label: 'Head & throat', short: 'Head' },
+        { id: 'offal', native: 'ホルモン', label: 'Offal', short: 'Offal' },
+        { id: 'rare', native: '希少部位', label: 'Rare cuts', short: 'Rare' },
+        { id: 'cuts', native: '正肉・セット', label: 'Cuts & set', short: 'Cuts' }
       ],
       dishes: [
         {
@@ -1537,11 +1684,11 @@
       photoAlt: 'printed lunch specials slip with Chinese and English dish names on a dark patterned table',
       langLabel: '中文',
       sections: [
-        { id: 'bites', label: 'Small bites', short: 'Bites' },
-        { id: 'greens', label: 'Greens', short: 'Greens' },
-        { id: 'mains', label: 'Mains', short: 'Mains' },
-        { id: 'noodles', label: 'Noodles', short: 'Noodles' },
-        { id: 'congee', label: 'Congee', short: 'Congee' }
+        { id: 'bites', native: '小食', label: 'Small bites', short: 'Bites' },
+        { id: 'greens', native: '蔬菜', label: 'Greens', short: 'Greens' },
+        { id: 'mains', native: '主菜', label: 'Mains', short: 'Mains' },
+        { id: 'noodles', native: '粉麵', label: 'Noodles', short: 'Noodles' },
+        { id: 'congee', native: '粥', label: 'Congee', short: 'Congee' }
       ],
       dishes: [
         {
@@ -1887,6 +2034,21 @@
   let activeSample = SAMPLES[0];
   let lastScanned = null;
   let lang = 'en';
+  let showUsd = false;
+  // ponytail: fixed demo rates, live rates if this ships
+  const USD_PER = { cart: 0.14, tokyo: 0.0067 }; // yuan, yen
+  function money(price) {
+    const rate = USD_PER[activeSample.id];
+    if (!showUsd || !rate) return (activeSample.currency || '¥') + price;
+    return '$' + price.replace(/\d+(\.\d+)?/g, n => (n * rate).toFixed(2)); // keeps ranges like 10–12
+  }
+  const priceSpan = (cls, price) => '<span class="' + cls + '" data-price="' + esc(price) + '">' + esc(money(price)) + '</span>';
+  function setUsd(on) {
+    showUsd = on;
+    el('cur-native').setAttribute('aria-pressed', String(!on));
+    el('cur-usd').setAttribute('aria-pressed', String(on));
+    document.querySelectorAll('[data-price]').forEach(n => { n.textContent = money(n.dataset.price); }); // in place: rows keep their scroll
+  }
   let filter = 'all';
   let currentScreen = 'scan';
   let currentDish = null;
@@ -2464,23 +2626,49 @@
     renderRoundTable();
   }
 
+  // Which diners picked each dish: { [sampleId]: { [dishId]: dinerIndex[] } }
+  const dinersBySample = {};
+  let selectedDiner = 0;
+  const dinersOf = (dishId, sampleId = activeSample.id) => ((dinersBySample[sampleId] ||= {})[dishId] ||= []);
+  const hasDiner = (dishId, diner = selectedDiner) => dinersOf(dishId).includes(diner);
+
+  function removeDishFromTable(dishId) {
+    const ids = getTableIds();
+    if (ids.includes(dishId)) ids.splice(ids.indexOf(dishId), 1);
+    dinersOf(dishId).length = 0;
+    if (inspectedPlateId === dishId) inspectedPlateId = null;
+    if (hoveredPlateId === dishId) hoveredPlateId = null;
+    if (inspectedEdgeKey && inspectedEdgeKey.split('__').includes(dishId)) inspectedEdgeKey = null;
+  }
+
+  function dropDinersFrom(count) {
+    Object.values(dinersBySample).forEach(byDish => Object.entries(byDish).forEach(([dishId, list]) => {
+      const kept = list.filter(d => d < count);
+      if (kept.length === list.length) return;
+      list.splice(0, list.length, ...kept);
+      if (!kept.length && activeSample.byId[dishId]) removeDishFromTable(dishId);
+    }));
+    if (activeSample && el('menu-list').firstChild) { updateTableButtons(); renderRoundTable(); }
+  }
+
+  // The selected diner adds the dish, or takes it back. The dish leaves the table when nobody wants it.
   function toggleDishOnTable(dishId) {
     const ids = getTableIds();
-    const idx = ids.indexOf(dishId);
+    const list = dinersOf(dishId);
 
-    if (idx > -1) {
-      ids.splice(idx, 1);
-      if (inspectedPlateId === dishId) inspectedPlateId = null;
-      if (hoveredPlateId === dishId) hoveredPlateId = null;
-      if (inspectedEdgeKey && inspectedEdgeKey.split('__').includes(dishId)) inspectedEdgeKey = null;
+    if (list.includes(selectedDiner)) {
+      list.splice(list.indexOf(selectedDiner), 1);
+      if (!list.length) removeDishFromTable(dishId);
     } else {
-      if (ids.length >= MAX_TABLE_DISHES) {
-        showToast('Your round table holds up to 10 dishes. Remove one to add another.');
-        return;
+      if (!ids.includes(dishId)) {
+        if (ids.length >= MAX_TABLE_DISHES) {
+          showToast('Your round table holds up to 10 dishes. Remove one to add another.');
+          return;
+        }
+        if (!ids.length) setTableExpanded(true);
+        ids.push(dishId);
       }
-      const wasEmpty = ids.length === 0;
-      ids.push(dishId);
-      if (wasEmpty) setTableExpanded(true);
+      list.push(selectedDiner);
     }
 
     currentSuggestion = null;
@@ -2552,7 +2740,7 @@
       box.innerHTML =
         '<div class="table-insight-head">' +
           '<span class="table-insight-pair">' + esc(n.primary) + '</span>' +
-          '<span class="t-sm muted">' + esc(activeSample.currency || '¥') + esc(dish.price) + '</span>' +
+          priceSpan('t-sm muted', dish.price) +
         '</div>' +
         '<p class="muted">' + esc(dish.taste) + '</p>' +
         '<div class="table-plate-actions">' +
@@ -2682,17 +2870,252 @@
     renderFunFactNote();
     renderTableInsight();
     renderSuggestionBanner();
+    markOrderStaleIfNeeded();
+    renderOrderButtonState();
+    renderOrderBox();
     updateFloatingTableBar();
+  }
+
+
+  /* ===== Native-language order (ported from menumate_reverse_translations.html) ===== */
+  const orderBySample = {}; // { [sampleId]: { visible, nativeOrder, romanization, englishGloss, source, signature, stale } }
+  let isSynthesizingOrder = false;
+  const ZH_NUM = ['', '一', '两', '三', '四', '五', '六', '七', '八', '九', '十'];
+  const PINYIN_NUM = ['', 'yī', 'liǎng', 'sān', 'sì', 'wǔ', 'liù', 'qī', 'bā', 'jiǔ', 'shí'];
+  function getTableSignature(sampleId = activeSample.id) { // party size + dishes + who picked them
+    return partySize + '|' + getTableIds(sampleId).slice().sort().map(id => id + 'x' + dinersOf(id, sampleId).length).join(',');
+  }
+
+  function buildFallbackOrder(sample, selectedDishes, size) {
+    const qty = d => Math.max(1, dinersOf(d.id).length); // one portion per diner who picked it
+    const nativeNames = selectedDishes.map(d => d.native);
+    const romanNames = selectedDishes.map(d => d.roman);
+    const enNames = selectedDishes.map(d => d.en);
+
+    if (sample.id === 'cart' || sample.langLabel === '中文') {
+      const itemsZh = selectedDishes.map(d => ZH_NUM[qty(d)] + '份' + d.native).join('、');
+      const itemsPinyin = selectedDishes.map(d => PINYIN_NUM[qty(d)] + ' fèn ' + d.roman).join(', ');
+      return {
+        nativeOrder: '老板你好，我们一共' + size + '位，想点：' + itemsZh + '。谢谢！',
+        romanization: 'Lǎobǎn nǐ hǎo, wǒmen yīgòng ' + size + ' wèi, xiǎng diǎn: ' + itemsPinyin + '. Xièxie!',
+        englishGloss: 'Hello boss, we are a party of ' + size + ' and would like to order: ' + selectedDishes.map(d => qty(d) + ' × ' + d.en).join(', ') + '. Thank you!',
+        source: 'local'
+      };
+    }
+
+    if (sample.id === 'tokyo' || sample.langLabel === '日本語') {
+      const itemsJa = selectedDishes.map(d => d.native + (qty(d) > 1 ? qty(d) + 'つ' : '')).join('と');
+      const itemsRomaji = selectedDishes.map(d => d.roman + (qty(d) > 1 ? ' ' + qty(d) + '-tsu' : '')).join(' to ');
+      return {
+        nativeOrder: 'すみません、' + size + '名です。' + itemsJa + 'をお願いします。',
+        romanization: 'Sumimasen, ' + size + '-mei desu. ' + itemsRomaji + ' o onegaishimasu.',
+        englishGloss: 'Excuse me, we are a party of ' + size + '. We would like ' + selectedDishes.map(d => qty(d) + ' × ' + d.en).join(', ') + ', please.',
+        source: 'local'
+      };
+    }
+
+    return {
+      nativeOrder: 'Hello, party of ' + size + '. We would like: ' + nativeNames.join(', ') + '. Thank you!',
+      romanization: romanNames.join(', '),
+      englishGloss: 'Party of ' + size + ' ordering: ' + enNames.join(', ') + '.',
+      source: 'local'
+    };
+  }
+
+  async function synthesizeOrderWithAPI(sample, selectedDishes, size) {
+    if (!hasValidApiKey()) return buildFallbackOrder(sample, selectedDishes, size);
+
+    const dishList = selectedDishes.map(d => ({
+      native: d.native,
+      roman: d.roman,
+      en: d.en,
+      section: d.section,
+      quantity: Math.max(1, dinersOf(d.id).length)
+    }));
+
+    const prompt = [
+      'You are helping a diner place a polite, natural restaurant order in the native language of the menu.',
+      'Restaurant: ' + sample.name + ' (' + sample.meta + '), Native Language: ' + sample.langLabel + '.',
+      'Party size: ' + size + ' diners.',
+      'Selected dishes with quantities (use the exact native dish names):',
+      JSON.stringify(dishList),
+      'Synthesize all selected items and the party size into ONE coherent, natural spoken/written order in ' + sample.langLabel + '.',
+      'Return STRICT JSON with keys:',
+      '{ "nativeOrder": "...", "romanization": "...", "englishGloss": "..." }'
+    ].join('\n');
+
+    const url = `${MENU_AI_CONFIG.endpoint}/${MENU_AI_CONFIG.model}:generateContent?key=${encodeURIComponent(API_KEY)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.4 }
+      })
+    });
+
+    if (!res.ok) throw new Error('Gemini order API error ' + res.status);
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) throw new Error('Empty Gemini order response');
+
+    const parsed = JSON.parse(rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim());
+    if (!parsed.nativeOrder) throw new Error('Missing nativeOrder in response');
+
+    return {
+      nativeOrder: String(parsed.nativeOrder),
+      romanization: String(parsed.romanization || ''),
+      englishGloss: String(parsed.englishGloss || ''),
+      source: 'gemini'
+    };
+  }
+
+  async function handleGenerateOrder() {
+    const selected = getTableDishes();
+    if (selected.length === 0 || isSynthesizingOrder) return;
+
+    isSynthesizingOrder = true;
+    renderOrderButtonState();
+
+    try {
+      const result = await synthesizeOrderWithAPI(activeSample, selected, partySize);
+      orderBySample[activeSample.id] = {
+        visible: true,
+        nativeOrder: result.nativeOrder,
+        romanization: result.romanization,
+        englishGloss: result.englishGloss,
+        source: result.source,
+        signature: getTableSignature(),
+        stale: false
+      };
+    } catch (err) {
+      console.warn('Gemini order synthesis failed; using local template.', err);
+      const fallback = buildFallbackOrder(activeSample, selected, partySize);
+      orderBySample[activeSample.id] = {
+        visible: true,
+        nativeOrder: fallback.nativeOrder,
+        romanization: fallback.romanization,
+        englishGloss: fallback.englishGloss,
+        source: 'local',
+        signature: getTableSignature(),
+        stale: false
+      };
+      showToast('Used local native template (API unavailable).');
+    } finally {
+      isSynthesizingOrder = false;
+      renderOrderButtonState();
+      renderOrderBox();
+    }
+  }
+
+  function markOrderStaleIfNeeded() {
+    const order = orderBySample[activeSample.id];
+    if (!order || !order.visible) return;
+    if (getTableIds().length === 0) {
+      order.visible = false;
+      renderOrderBox();
+      return;
+    }
+    order.stale = order.signature !== getTableSignature();
+    renderOrderBox();
+  }
+
+  function renderOrderButtonState() {
+    const btn = el('table-order-btn');
+    const label = el('table-order-btn-label');
+    const hasDishes = getTableIds().length > 0;
+    btn.disabled = !hasDishes || isSynthesizingOrder;
+    label.textContent = isSynthesizingOrder
+      ? 'Writing order…'
+      : 'Order in ' + activeSample.langLabel;
+  }
+
+  function renderOrderBox() {
+    const box = el('order-box');
+    const order = orderBySample[activeSample.id];
+    if (!order || !order.visible) {
+      box.hidden = true;
+      return;
+    }
+
+    box.hidden = false;
+    el('order-box-title').textContent = 'Order in ' + activeSample.langLabel + ' · Party of ' + partySize;
+    const badge = el('order-source-badge');
+    badge.textContent = order.source === 'gemini' ? 'Gemini AI' : 'Local template';
+    badge.className = 'order-source-badge' + (order.source === 'gemini' ? ' order-source-badge--ai' : '');
+
+    el('order-stale-banner').hidden = !order.stale;
+    el('order-textarea').value = order.nativeOrder;
+
+    const romanRow = el('order-roman-row');
+    romanRow.hidden = !order.romanization;
+    el('order-roman').textContent = order.romanization || '';
+
+    const enRow = el('order-english-row');
+    enRow.hidden = !order.englishGloss;
+    el('order-english').textContent = order.englishGloss || '';
+  }
+
+  function copyNativeOrder() {
+    const textarea = el('order-textarea');
+    const text = textarea.value.trim();
+    if (!text) return;
+
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch (e) {
+      copied = false;
+    }
+
+    if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+
+    const btn = el('order-copy-btn');
+    btn.textContent = 'Copied ✓';
+    showToast('Native order copied to clipboard.');
+    setTimeout(() => { btn.textContent = 'Copy order'; }, 1800);
+  }
+
+  // The diner who just added a dish hops up off the card's top right and lands in its tag.
+  function flyDinerToCard(dishId, diner) {
+    const li = el('menu-list').querySelector('[data-toggle-table="' + dishId + '"]')?.parentElement;
+    const tag = li && li.querySelectorAll('.diner-tag')[dinersOf(dishId).indexOf(diner)];
+    if (!tag || !avatars[diner] || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = tag.getBoundingClientRect();
+    const size = 34, x = to.left + to.width / 2 - size / 2, y = to.top + to.height / 2 - size / 2;
+    const flyer = document.createElement('div');
+    flyer.innerHTML = avatarSvg(avatars[diner], 0);
+    flyer.style.cssText = 'position:fixed;z-index:60;pointer-events:none;width:' + size + 'px;height:' + size + 'px;left:' + x + 'px;top:' + y + 'px';
+    flyer.firstChild.style.cssText = 'width:100%;height:100%;animation:none';
+    document.body.append(flyer);
+    tag.style.opacity = '0';
+    flyer.animate([
+      { transform: 'translateY(0) scale(.3)', opacity: 0 },
+      { transform: 'translateY(-58px) scale(1.25)', opacity: 1, offset: .45 },
+      { transform: 'translateY(4px) scale(.62)', offset: .85 },
+      { transform: 'translateY(0) scale(.53)' }
+    ], { duration: 650, easing: 'cubic-bezier(.3,.7,.4,1)' }).finished.then(() => {
+      flyer.remove();
+      tag.style.opacity = '';
+    });
   }
 
   // Update the + / ✓ buttons in place: re-rendering the menu would reset every carousel.
   function updateTableButtons() {
     el('menu-list').querySelectorAll('[data-toggle-table]').forEach(btn => {
       const dish = activeSample.byId[btn.dataset.toggleTable];
-      const onTable = isOnTable(dish.id);
-      btn.setAttribute('aria-pressed', String(onTable));
-      btn.setAttribute('aria-label', (onTable ? 'Remove ' : 'Add ') + names(dish).primary + (onTable ? ' from table' : ' to table'));
-      btn.textContent = onTable ? '✓' : '+';
+      const mine = hasDiner(dish.id);
+      const who = 'diner ' + (selectedDiner + 1);
+      btn.setAttribute('aria-pressed', String(mine));
+      btn.setAttribute('aria-label', (mine ? 'Remove ' : 'Add ') + names(dish).primary + (mine ? ' from ' : ' for ') + who);
+      btn.textContent = mine ? '✓' : '+';
+      btn.parentElement.querySelector('.card-tags').innerHTML =
+        dinersOf(dish.id).filter(d => avatars[d]).map(dinerTag).join('');
     });
   }
 
@@ -2764,14 +3187,15 @@
     el('menu-list').innerHTML = activeSample.sections.map((section, r) => {
       if (!sections.includes(section)) return '';
       return '<section class="menu-section" aria-labelledby="sec-' + section.id + '">' +
-        '<h2 class="section-title" id="sec-' + section.id + '">' + esc(section.label) + '</h2>' +
+        '<h2 class="section-title" id="sec-' + section.id + '">' + esc(section.label) + (section.native ? ' <span class="section-native">' + esc(section.native) + '</span>' : '') + '</h2>' +
         '<ul class="dish-list">' +
           rows[r].map(dish => {
             const n = names(dish);
             return '<li>' +
               '<button class="dish-card" type="button" data-dish="' + dish.id + '">' +
                 '<span class="card-img" aria-hidden="true">' + dishPicture(dish) + '</span>' +
-                '<span class="card-price">' + esc(activeSample.currency || '¥') + esc(dish.price) + '</span>' +
+                priceSpan('card-price', dish.price) +
+                '<span class="card-tags" aria-hidden="true"></span>' +
                 '<span class="card-text">' +
                   '<span class="dish-name">' + esc(n.primary) + '</span>' +
                   '<span class="dish-sub">' + esc(n.secondary) + '</span>' +
@@ -2800,6 +3224,8 @@
     el('lang-en').textContent = 'EN';
     el('lang-native').textContent = activeSample.langLabel;
     updateLangButtons();
+    el('cur-seg').hidden = !USD_PER[activeSample.id]; // already in dollars: nothing to convert
+    el('cur-native').textContent = activeSample.currency || '¥';
     renderChips();
     renderMenu();
     renderRoundTable();
@@ -2824,7 +3250,7 @@
     el('dish-title').textContent = n.primary;
     el('dish-sub').textContent = n.secondary;
 
-    let meta = '<span class="price">' + esc(activeSample.currency || '¥') + esc(dish.price) + '</span>';
+    let meta = priceSpan('price', dish.price);
     if (dish.heat) meta += '<span class="tag">' + esc(dish.heat) + '</span>';
     meta += dish.tags.map(tag => '<span class="tag">' + esc(tag) + '</span>').join('');
     el('dish-meta').innerHTML = meta;
@@ -2854,15 +3280,15 @@
             (isOnTable(pairing.id) ? ' <span class="pairing-badge">On table</span>' : '') + '</span>' +
           '<span class="psub">' + esc(pn.secondary) + '</span>' +
         '</span>' +
-        '<span class="pprice">' + esc(activeSample.currency || '¥') + esc(pairing.price) + '</span>' +
+        priceSpan('pprice', pairing.price) +
       '</button>';
     }).join('');
 
     el('dish-allergens').innerHTML = '<strong>Allergens:</strong> ' + esc(dish.allergens);
 
     const sheetBtn = el('sheet-toggle-table');
-    const onTable = isOnTable(id);
-    sheetBtn.textContent = onTable ? 'On table ✓' : 'Add to table';
+    const onTable = hasDiner(id);
+    sheetBtn.textContent = onTable ? 'Added ✓' : 'Add to table';
     sheetBtn.className = onTable ? 'btn btn-secondary' : 'btn btn-primary';
     sheetBtn.setAttribute('aria-pressed', String(onTable));
 
@@ -2872,8 +3298,31 @@
 
   function openDish(id) {
     renderDish(id);
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.getAnimations().forEach(a => a.cancel()); // drop a finished shrink from the last add
+      dialog.showModal();
+      zoomDish(id);
+    }
     el('dish-close').focus();
+  }
+
+  // The dish card grows out of its photo in the menu, and shrinks back into it after an add.
+  // Uniform scale + a clip to the photo's height, so the text never stretches.
+  function zoomDish(id, back = false) {
+    const img = el('menu-list').querySelector('[data-dish="' + id + '"] .card-img');
+    const from = img && img.getBoundingClientRect();
+    if (!from || !from.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    const to = dialog.getBoundingClientRect();
+    const k = from.width / to.width;
+    const small = {
+      transformOrigin: '0 0',
+      transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${k})`,
+      clipPath: `inset(0 0 ${Math.max(0, to.height - from.height / k)}px 0 round ${12 / k}px)`,
+    };
+    const big = { transformOrigin: '0 0', transform: 'none', clipPath: 'inset(0 0 0 0 round 16px)' };
+    return dialog.animate(back ? [big, small] : [small, big], {
+      duration: back ? 320 : 380, easing: 'cubic-bezier(.2,.8,.2,1)', fill: back ? 'forwards' : 'none',
+    }).finished.catch(() => {});
   }
 
   function openScannedSample(sample) {
@@ -3012,7 +3461,10 @@
     el('reading-source').textContent = sample.name + ' · ' + sample.meta;
     dinersPicked = false;
     scanDone = null;
-    avatars = []; // a fresh, random party for every scan
+    avatars = []; // a fresh, random party (and an empty table) for every scan
+    selectedDiner = 0;
+    tableBySample[sample.id] = [];
+    dinersBySample[sample.id] = {};
     document.querySelectorAll('.avatars').forEach(box => { box.textContent = ''; });
     renderDinerButtons();
     el('scan-pct').textContent = '0%';
@@ -3054,17 +3506,24 @@
   // Diner avatars: one random shape per diner, kept in step with the party size.
   let avatars = [];
   const AVATAR_SIDES = [0, 3, 4, 5, 6]; // 0 = circle
-  function avatarSvg(a, delay) {
+  function avatarBody(a) {
     const pts = n => Array.from({ length: n }, (_, k) => { // flat top edge so the eyes sit inside
       const t = (2 * Math.PI * k) / n - Math.PI / 2 + Math.PI / n;
       const r = n === 3 ? 25 : 21;
       return (24 + r * Math.cos(t)).toFixed(1) + ',' + (24 + r * Math.sin(t)).toFixed(1);
     }).join(' ');
-    const body = a.sides ? '<polygon points="' + pts(a.sides) + '"' : '<circle cx="24" cy="24" r="21"';
+    return (a.sides ? '<polygon points="' + pts(a.sides) + '"' : '<circle cx="24" cy="24" r="21"') +
+      ' fill="hsl(' + a.hue + ' 72% 58%)" stroke="rgba(0,0,0,.25)" stroke-width="1.5" stroke-linejoin="round"/>';
+  }
+  function avatarSvg(a, delay) {
     const eye = x => '<circle cx="' + x + '" cy="21" r="5.5" fill="#fff"/><circle class="pupil" cx="' + x + '" cy="21" r="2.6" fill="#141414"/>';
-    return '<svg class="avatar" viewBox="0 0 48 48" style="--d:' + delay + 'ms">' +
-      body + ' fill="hsl(' + a.hue + ' 72% 58%)" stroke="rgba(0,0,0,.25)" stroke-width="1.5" stroke-linejoin="round"/>' +
-      eye(18) + eye(30) + '</svg>';
+    return '<svg class="avatar" viewBox="0 0 48 48" style="--d:' + delay + 'ms">' + avatarBody(a) + eye(18) + eye(30) + '</svg>';
+  }
+  const dinerTag = i => '<svg class="diner-tag" viewBox="0 0 48 48">' + avatarBody(avatars[i]) + '</svg>';
+  function renderDinerPicker() {
+    el('menu-avatars').querySelectorAll('[data-diner]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.diner) === selectedDiner));
+    });
   }
   function syncAvatars() {
     while (avatars.length < partySize) {
@@ -3074,8 +3533,16 @@
     document.querySelectorAll('.avatars').forEach(box => {
       while (box.children.length > avatars.length) box.lastElementChild.remove();
       const from = box.children.length;
-      for (let i = from; i < avatars.length; i++) box.insertAdjacentHTML('beforeend', avatarSvg(avatars[i], (i - from) * 80));
+      for (let i = from; i < avatars.length; i++) {
+        const svg = avatarSvg(avatars[i], (i - from) * 80);
+        box.insertAdjacentHTML('beforeend', box.id === 'menu-avatars'
+          ? '<button class="avatar-btn" type="button" data-diner="' + i + '" aria-label="Diner ' + (i + 1) + '">' + svg + '</button>'
+          : svg);
+      }
     });
+    if (selectedDiner >= partySize) selectedDiner = 0;
+    dropDinersFrom(partySize); // a diner who left takes their picks with them
+    renderDinerPicker();
     lookAt();
   }
 
@@ -3163,6 +3630,8 @@
   });
   el('lang-en').addEventListener('click', () => setLang('en'));
   el('lang-native').addEventListener('click', () => setLang('native'));
+  el('cur-native').addEventListener('click', () => setUsd(false));
+  el('cur-usd').addEventListener('click', () => setUsd(true));
 
   document.querySelector('.sample-bar').addEventListener('click', event => {
     const button = event.target.closest('[data-sample]');
@@ -3182,7 +3651,10 @@
   el('menu-list').addEventListener('click', event => {
     const toggleBtn = event.target.closest('[data-toggle-table]');
     if (toggleBtn) {
-      toggleDishOnTable(toggleBtn.dataset.toggleTable);
+      const id = toggleBtn.dataset.toggleTable;
+      const adding = !hasDiner(id);
+      toggleDishOnTable(id);
+      if (adding && hasDiner(id)) flyDinerToCard(id, selectedDiner);
       return;
     }
     const row = event.target.closest('[data-dish]');
@@ -3358,8 +3830,10 @@
       return;
     }
     const removeBtn = event.target.closest('[data-plate-remove]');
-    if (removeBtn) {
-      toggleDishOnTable(removeBtn.dataset.plateRemove);
+    if (removeBtn) { // Remove on a plate takes the dish off for everyone
+      removeDishFromTable(removeBtn.dataset.plateRemove);
+      updateTableButtons();
+      renderRoundTable();
     }
   });
 
@@ -3384,12 +3858,26 @@
 
   el('table-clear-btn').addEventListener('click', () => {
     tableBySample[activeSample.id] = [];
+    dinersBySample[activeSample.id] = {};
+    if (orderBySample[activeSample.id]) orderBySample[activeSample.id].visible = false;
     inspectedPlateId = null;
     hoveredPlateId = null;
     inspectedEdgeKey = null;
     currentSuggestion = null;
     updateTableButtons();
     renderRoundTable();
+  });
+
+  /* Synthesize Native Order Listeners */
+  el('table-order-btn').addEventListener('click', handleGenerateOrder);
+  el('order-regen-btn').addEventListener('click', handleGenerateOrder);
+  el('order-stale-refresh-btn').addEventListener('click', handleGenerateOrder);
+  el('order-copy-btn').addEventListener('click', copyNativeOrder);
+  el('order-close-btn').addEventListener('click', () => {
+    if (orderBySample[activeSample.id]) {
+      orderBySample[activeSample.id].visible = false;
+      renderOrderBox();
+    }
   });
 
   el('floating-jump-btn').addEventListener('click', () => {
@@ -3406,13 +3894,38 @@
   }
 
   el('sheet-toggle-table').addEventListener('click', () => {
-    if (currentDish) toggleDishOnTable(currentDish);
+    if (!currentDish) return;
+    const id = currentDish;
+    const full = !getTableIds().includes(id) && getTableIds().length >= MAX_TABLE_DISHES;
+    if (hasDiner(id) || full) return toggleDishOnTable(id); // remove, or let it explain the full table
+    // Adding: shrink back into the card first (the first add opens the table panel and moves the page),
+    // then add, close, and the diner lands on the card.
+    zoomDish(id, true).then(() => {
+      toggleDishOnTable(id);
+      dialog.close();
+      flyDinerToCard(id, selectedDiner);
+    });
   });
 
-  el('dish-close').addEventListener('click', () => dialog.close());
-  el('sheet-back').addEventListener('click', () => dialog.close());
+  el('menu-avatars').addEventListener('click', event => {
+    const btn = event.target.closest('[data-diner]');
+    if (!btn) return;
+    selectedDiner = Number(btn.dataset.diner);
+    renderDinerPicker();
+    updateTableButtons();
+  });
+
+  // Leaving without adding shrinks the card back into its photo too.
+  let closingDish = false;
+  function closeDish() {
+    if (closingDish || !dialog.open) return;
+    closingDish = true;
+    zoomDish(currentDish, true).then(() => { dialog.close(); closingDish = false; });
+  }
+  el('dish-close').addEventListener('click', closeDish);
+  el('sheet-back').addEventListener('click', closeDish);
   dialog.addEventListener('click', event => {
-    if (event.target === dialog) dialog.close();
+    if (event.target === dialog) closeDish();
   });
 
   document.addEventListener('keydown', event => {
@@ -3422,7 +3935,7 @@
       configDialog.close();
     } else if (dialog.open) {
       event.preventDefault();
-      dialog.close();
+      closeDish();
     } else if (currentScreen === 'reading') {
       cancelScan();
     }
