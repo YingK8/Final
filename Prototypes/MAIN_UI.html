@@ -169,14 +169,20 @@
   .capture-img{display:block;width:100%;height:100%;object-fit:contain}
   .reading-stage{position:relative;display:flex;flex-direction:column;flex:1 1 0;min-height:200px}
   .bubbles{display:block;flex:1 1 0;width:calc(100% + 2 * var(--s3));margin-inline:calc(var(--s3) * -1);opacity:.1} /* backdrop, not the show */
-  .scan-pct{
-    position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;
-    font-size:64px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+  /* Over the bubbles, centred: the tip (like a game's loading screen), then the percentage on a pill */
+  .stage-center{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:var(--s3);padding:0 var(--s2);text-align:center;pointer-events:none;
   }
-  /* Loading tip, like a game's loading screen: a kicker, then the fact */
-  .tip{display:flex;flex-direction:column;gap:6px;padding:var(--s2) var(--s3);background:var(--paper-raised);border-radius:var(--r)}
-  .tip-kicker{color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-  .tip-text{line-height:1.45}
+  .tip{display:flex;flex-direction:column;gap:10px;max-width:30ch}
+  .tip-kicker{color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+  /* The word and how to say it: white and biggest (a soft shadow keeps it legible on light pages) */
+  .tip-term{color:#fff;font-size:28px;font-weight:700;line-height:1.25;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+  .tip-text{font-size:17px;line-height:1.45}
+  .scan-pct{
+    padding:6px 18px;border-radius:999px;background:var(--paper-raised);
+    font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
+  }
   /* Diner avatars: random shapes with eyes that follow the pointer or whatever is scrolling */
   .avatars{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:44px}
   #screen-reading{position:relative;overflow:hidden;padding-bottom:64px}
@@ -939,13 +945,15 @@
 
       <div class="reading-stage">
         <canvas class="bubbles" id="bubbles" aria-hidden="true"></canvas>
-        <p class="scan-pct" id="scan-pct" aria-hidden="true">0%</p>
+        <div class="stage-center">
+          <p class="tip" aria-live="polite">
+            <span class="tip-kicker" id="tip-kicker">Tip</span>
+            <span class="tip-term"><span id="tip-word"></span> <span id="tip-say"></span></span>
+            <span class="tip-text" id="tip-text"></span>
+          </p>
+          <p class="scan-pct" id="scan-pct" aria-hidden="true">0%</p>
+        </div>
       </div>
-
-      <p class="tip" aria-live="polite">
-        <span class="tip-kicker" id="tip-kicker">Tip</span>
-        <span class="tip-text" id="tip-text"></span>
-      </p>
 
       <div class="progress-block">
         <p class="status" id="reading-status" aria-live="polite">Reading dish 1 of 11…</p>
@@ -3415,42 +3423,45 @@
   }
 
   /* Loading bubbles: each one pops in, shoves its neighbours and bounces off them and the walls. */
-  const READ_MS = 3500;   // whole loading screen, any menu size (plus 200 ms on "Found all"): long enough to read a tip
+  const READ_MS = 4800;   // whole loading screen, any menu size (plus 200 ms on "Found all"): long enough to read a tip
 
   // Loading tips, one per scan, about the place, the trip or the language.
   // ponytail: the swear words are a joke placeholder; swap in real tips before anyone outside the team sees it.
   const SWEAR = 'Swear word of the day';
+  // [kicker, word, how to say it, what it means]
   const TIPS = {
     cart: [
-      ['Tip', 'Night markets (夜市 yèshì) run late. The stall with the longest queue is the one to join.'],
-      ['Language', 'Mandarin has four tones: mā is mother, mǎ is horse, mà is to scold. Order carefully.'],
-      ['Etiquette', 'Never stand chopsticks upright in rice: it looks like incense at a funeral. Lay them across the bowl.'],
-      ['Language', '好吃 (hǎochī) means "delicious". Say it to the cook and watch them grin.'],
-      [SWEAR, '靠 (kào): literally "to lean on", used like "damn!". For when the chilli hits.'],
-      [SWEAR, '笨蛋 (bèndàn): "stupid egg", i.e. idiot. Save it for friends who order the mild one.'],
+      ['Tip', '夜市', 'yèshì', 'Night markets run late. The stall with the longest queue is the one to join.'],
+      ['Language', '妈 麻 马 骂', 'mā má mǎ mà', 'Four tones, four words: mother, hemp, horse, to scold. Order carefully.'],
+      ['Etiquette', '筷子', 'kuàizi', 'Never stand chopsticks upright in rice: it looks like incense at a funeral. Lay them across the bowl.'],
+      ['Language', '好吃', 'hǎochī', '"Delicious". Say it to the cook and watch them grin.'],
+      [SWEAR, '靠', 'kào', 'Literally "to lean on", used like "damn!". For when the chilli hits.'],
+      [SWEAR, '笨蛋', 'bèndàn', '"Stupid egg", i.e. idiot. Save it for friends who order the mild one.'],
     ],
     tokyo: [
-      ['Tip', 'Izakaya often bring an お通し (otōshi), a small starter you didn\'t order. It\'s the cover charge.'],
-      ['Etiquette', 'Say 乾杯 (kanpai!) before the first sip, and pour for others, never for yourself.'],
-      ['Language', 'すみません (sumimasen) calls the server over. Loud is fine: it\'s an izakaya.'],
-      ['Etiquette', 'No tipping in Japan. Leave money behind and someone may run after you to return it.'],
-      [SWEAR, 'くそ (kuso): "crap!". For when your yakitori hits the floor.'],
-      [SWEAR, 'ちくしょう (chikushō): "dammit!", literally "beast". For the last skewer someone else took.'],
+      ['Tip', 'お通し', 'otōshi', 'A small starter you didn\'t order. It\'s the izakaya\'s cover charge.'],
+      ['Etiquette', '乾杯', 'kanpai', 'Say it before the first sip, and pour for others, never for yourself.'],
+      ['Language', 'すみません', 'sumimasen', 'Calls the server over. Loud is fine: it\'s an izakaya.'],
+      ['Etiquette', 'チップ', 'chippu', 'Tipping isn\'t a thing in Japan. Leave money behind and someone may run after you to return it.'],
+      [SWEAR, 'くそ', 'kuso', '"Crap!". For when your yakitori hits the floor.'],
+      [SWEAR, 'ちくしょう', 'chikushō', '"Dammit!", literally "beast". For the last skewer someone else took.'],
     ],
     lunch: [
-      ['Fun fact', 'General Tso\'s chicken was invented in 1950s Taiwan by chef Peng Chang-kuei, not in Hunan.'],
-      ['Fun fact', 'Fortune cookies are American, most likely brought to California by Japanese immigrants.'],
-      ['Language', '买单 (mǎidān) means "the bill, please".'],
-      [SWEAR, '他妈的 (tā mā de): "damn it", literally "his mother\'s". Maybe not to the waiter.'],
+      ['Fun fact', '左宗棠鸡', 'Zuǒ Zōngtáng jī', 'General Tso\'s chicken was invented in 1950s Taiwan by chef Peng Chang-kuei, not in Hunan.'],
+      ['Fun fact', '幸运饼干', 'xìngyùn bǐnggān', 'Fortune cookies are American, most likely brought to California by Japanese immigrants.'],
+      ['Language', '买单', 'mǎidān', '"The bill, please."'],
+      [SWEAR, '他妈的', 'tā mā de', '"Damn it", literally "his mother\'s". Maybe not to the waiter.'],
     ],
   };
   function showTip(sample) {
     const tips = TIPS[sample.id] || TIPS.cart;
-    const [kicker, text] = tips[Math.floor(Math.random() * tips.length)];
+    const [kicker, word, say, text] = tips[Math.floor(Math.random() * tips.length)];
     el('tip-kicker').textContent = kicker;
+    el('tip-word').textContent = word;
+    el('tip-say').textContent = say;
     el('tip-text').textContent = text;
   }
-  const BUBBLE_MS = 20;   // a new bubble this often
+  const BUBBLES = 60;     // bubbles per scan, spread over the whole loading screen
   const POP_S = 0.25;     // time for a bubble to reach full size
 
   function addBubble(list, w, h, colors) {
@@ -3533,7 +3544,7 @@
     let last = start;
     const frame = now => {
       if (run !== scanRun || currentScreen !== 'reading') return;
-      const due = Math.min(READ_MS, now - start) / BUBBLE_MS;
+      const due = Math.min(1, (now - start) / READ_MS) * BUBBLES;
       while (list.length < due) addBubble(list, w, h, colors);
       const dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000));
       last = now;
