@@ -204,6 +204,18 @@
   .avatars--menu{background:var(--paper-raised);border-radius:999px} /* same as the other pills */
   .menu-rail>*{flex-shrink:0} /* the rail is 0 tall: without this the pills collapse onto each other */
   .avatars--menu{flex-direction:column;flex-wrap:nowrap;gap:4px;min-height:0;padding:4px}
+  /* Past 6 diners the pill scrolls, with a slider to its right. It stops halfway through the 7th avatar
+     (4px padding + 6.5 × 46px avatars + 6 × 4px gaps), so a half-hidden one says there's more. */
+  .avatars--menu{max-height:327px;overflow:hidden auto;scrollbar-width:none;overscroll-behavior:contain}
+  .avatars--menu::-webkit-scrollbar{display:none}
+  .avatars--menu>*{flex-shrink:0}
+  .party-scroll{position:relative}
+  .party-track{
+    position:absolute;top:12px;bottom:12px;left:calc(100% + 5px);width:3px;
+    pointer-events:none;opacity:0;transform:scaleY(.6);transition:opacity .15s ease-in,transform .15s ease-in;
+  }
+  .party-scroll:hover .party-track{opacity:1;transform:none;transition-timing-function:ease-out} /* only while hovering the party */
+  .party-thumb{position:absolute;left:0;width:100%;border-radius:2px;background:#fff;box-shadow:0 0 2px rgba(0,0,0,.4)}
   .avatar-btn{
     display:grid;place-items:center;padding:3px;border:0;border-radius:50%;cursor:pointer;background:none;transition:transform .15s;
   }
@@ -1040,7 +1052,10 @@
         </button>
       </div>
       <div class="menu-rail">
-        <div class="avatars avatars--menu" id="menu-avatars" role="group" aria-label="Who is choosing"></div>
+        <div class="party-scroll">
+          <div class="avatars avatars--menu" id="menu-avatars" role="group" aria-label="Who is choosing"></div>
+          <div class="party-track" id="party-track" hidden aria-hidden="true"><span class="party-thumb" id="party-thumb"></span></div>
+        </div>
         <button class="rail-add" id="add-diner" type="button" aria-label="Add yourself to the party">+</button>
       </div>
 
@@ -3402,6 +3417,7 @@
     getActiveGraph(sample);
     renderMenuScreen();
     show('menu');
+    updatePartySlider(); // the pill was hidden while the party formed
     const firstRow = menuList.querySelector('.dish-list');
     if (firstRow) syncRows(firstRow);
   }
@@ -3624,6 +3640,26 @@
   // Diner avatars: one random shape per diner, kept in step with the party size.
   let avatars = [];
   const AVATAR_SIDES = [0, 3, 4, 5, 6]; // 0 = circle
+  const AVATAR_HUES = Array.from({ length: 12 }, (_, i) => i * 30);
+  // A new diner: never a shape + colour someone already has, and shapes and colours already in the
+  // party (or next to a colour in it) are much less likely, so the party looks as varied as it can.
+  function newAvatar(party) {
+    const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b)) / 30;
+    const options = AVATAR_SIDES.flatMap(sides => AVATAR_HUES.map(hue => ({ sides, hue })))
+      .filter(o => !party.some(a => a.sides === o.sides && a.hue === o.hue))
+      .map(o => {
+        const shapeUse = party.filter(a => a.sides === o.sides).length;
+        const hueUse = party.reduce((n, a) => n + ({ 0: 1, 1: 0.5 }[hueGap(a.hue, o.hue)] || 0), 0);
+        return { ...o, w: 1 / ((1 + shapeUse) ** 2 * (1 + hueUse) ** 2) };
+      });
+    let r = Math.random() * options.reduce((n, o) => n + o.w, 0);
+    return options.find(o => (r -= o.w) <= 0) || options[options.length - 1];
+  }
+  { // check: picking every combination in turn never repeats one
+    const party = [];
+    for (let i = 0; i < AVATAR_SIDES.length * AVATAR_HUES.length; i++) party.push(newAvatar(party));
+    console.assert(new Set(party.map(a => a.sides + '/' + a.hue)).size === party.length, 'Avatar combos repeat');
+  }
   function avatarBody(a) {
     const pts = n => Array.from({ length: n }, (_, k) => { // flat top edge so the eyes sit inside
       const t = (2 * Math.PI * k) / n - Math.PI / 2 + Math.PI / n;
@@ -3645,7 +3681,8 @@
   }
   function syncAvatars() {
     while (avatars.length < partySize) {
-      avatars.push({ sides: AVATAR_SIDES[Math.floor(Math.random() * AVATAR_SIDES.length)], hue: Math.floor(Math.random() * 360) });
+      const { sides, hue } = newAvatar(avatars);
+      avatars.push({ sides, hue });
     }
     avatars.length = partySize;
     document.querySelectorAll('.avatars').forEach(box => {
@@ -3664,7 +3701,21 @@
     if (currentScreen === 'menu') renderRoundTable(); // seats + rail
     else updateRailCount();
     lookAt();
+    updatePartySlider();
   }
+
+  // Past 6 diners the party pill scrolls; the white slider beside it shows where in the stack you are.
+  function updatePartySlider() {
+    const box = el('menu-avatars'), track = el('party-track'), thumb = el('party-thumb');
+    const overflow = box.scrollHeight - box.clientHeight;
+    track.hidden = overflow < 1;
+    if (track.hidden) return;
+    const h = track.clientHeight, size = Math.max(12, h * box.clientHeight / box.scrollHeight);
+    thumb.style.height = size + 'px';
+    thumb.style.top = (h - size) * box.scrollTop / overflow + 'px';
+  }
+  el('menu-avatars').addEventListener('scroll', updatePartySlider, { passive: true });
+  el('menu-avatars').addEventListener('animationend', updatePartySlider); // a new avatar's pop overshoots
 
   // Eyes look at the pointer, or at whatever just scrolled (the centred card of a row, or down the list).
   let lookTarget = null;
@@ -3704,6 +3755,7 @@
     selectedDiner = partySize - 1;
     renderDinerPicker();
     updateTableButtons();
+    el('menu-avatars').scrollTo({ top: el('menu-avatars').scrollHeight, behavior: 'smooth' }); // show the newcomer
   });
 
   function cancelScan() {
