@@ -1,0 +1,15 @@
+dish            query                          cand kept  search  download  grow  average  (s)
+Traceback (most recent call last):
+  File "/Users/meli/Desktop/Kevin/UCB/CS-160/Final/Prototypes/tools/dish_images.py", line 210, in <module>
+    main()
+  File "/Users/meli/Desktop/Kevin/UCB/CS-160/Final/Prototypes/tools/dish_images.py", line 193, in main
+    info, query, n, kept, t = process(dish_id, DISHES[dish_id], args.tau, seeds.get(dish_id))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/meli/Desktop/Kevin/UCB/CS-160/Final/Prototypes/tools/dish_images.py", line 122, in process
+    results = search(where, query)
+              ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/meli/Desktop/Kevin/UCB/CS-160/Final/Prototypes/tools/dish_images.py", line 62, in search
+    r.raise_for_status()
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/requests/models.py", line 1026, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://api.openverse.org/v1/images/?q=Fried+thin+noodles+food&page_size=20&page=1

@@ -55,7 +55,9 @@
   button{font:inherit;color:inherit}
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-  .app{min-height:100dvh;background:var(--paper)}
+  body{display:flex;flex-direction:column;min-height:100dvh}
+  .app,main{flex:1 0 auto;display:flex;flex-direction:column;width:100%}
+  .app{position:relative;background:var(--paper)}
   .screen{
     display:flex;flex-direction:column;gap:var(--s3);
     min-height:100dvh;
@@ -67,7 +69,6 @@
     font-size:clamp(24px,7vw,28px);
     line-height:1.2;font-weight:700;letter-spacing:-.01em;
   }
-  .lead{margin-top:var(--s2)}
   .sr-only{
     position:absolute;width:1px;height:1px;padding:0;margin:-1px;
     overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
@@ -124,10 +125,11 @@
     gap:var(--s2);min-height:44px;
   }
   .topbar--menu{
-    display:grid;grid-template-columns:44px minmax(0,1fr);
+    display:grid;grid-template-columns:44px minmax(0,1fr) auto;
     align-items:center;justify-content:start;
   }
   .topbar-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .topbar-actions{display:flex;gap:4px}
   .brand{font-size:16px;font-weight:700;letter-spacing:.01em}
   .bar-title{font-size:16px;font-weight:700;line-height:1.3}
 
@@ -137,15 +139,54 @@
     width:100%;aspect-ratio:4/5;max-height:380px;max-height:min(46dvh,380px);min-height:200px;
     background:var(--night);border-radius:var(--r);
   }
+  /* Full-screen viewfinder with the actions floating over it */
+  #screen-scan{position:relative;flex:1;min-height:0;padding:0}
+  .capture.capture--scan{flex:1;aspect-ratio:auto;max-height:none;border-radius:0}
+  .capture--scan .capture-img{position:absolute;inset:0;object-fit:cover}
+  .capture--scan :is(.corner--bl,.corner--br){bottom:232px} /* clear of the buttons */
+  .fabs{
+    position:absolute;right:var(--s3);bottom:calc(24px + env(safe-area-inset-bottom));z-index:3;
+    display:flex;flex-direction:column;gap:12px;
+  }
+  /* Menu screen: the bottom bar holds only the section filters; map, export and rescan are in the header */
+  .app:has(#screen-menu:not([hidden])) .fabs{
+    position:sticky;right:auto;bottom:0;
+    flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--s2);
+    padding:var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom));
+    background:var(--paper);border-top:1px solid var(--line);
+  }
+  .app:has(#screen-menu:not([hidden])) .chips{display:flex;flex:1;min-width:0}
+  .app:has(#screen-menu:not([hidden])) .fab{display:none}
+  .app:not(:has(#screen-scan:not([hidden]),#screen-menu:not([hidden]))) .fabs{display:none}
+  .fab{
+    display:grid;place-items:center;width:56px;height:56px;padding:0;
+    border:1px solid var(--line);border-radius:50%;
+    background:var(--paper-raised);color:var(--ink);cursor:pointer;
+  }
+  .fab:hover{background:var(--tan-soft)}
+  .fab--primary{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+  .fab--primary:hover{background:var(--accent-dark)}
+  .fab:focus-visible{outline-color:#fff;box-shadow:0 0 0 2px #000}
   .capture-img{display:block;width:100%;height:100%;object-fit:contain}
-  .capture--reading{max-height:340px;max-height:min(40dvh,340px)}
+  .reading-stage{position:relative;display:flex;flex-direction:column;flex:1 1 0;min-height:200px}
+  .bubbles{display:block;flex:1 1 0;width:calc(100% + 2 * var(--s3));margin-inline:calc(var(--s3) * -1);opacity:.1} /* backdrop, not the show */
+  .scan-pct{
+    position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;
+    font-size:64px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+  }
+  .diners{display:flex;flex-direction:column;gap:var(--s2)}
+  .diner-btns{display:flex;gap:var(--s2)}
+  .diner-btns .chip{flex:1 1 0;justify-content:center;padding:0 4px;font-size:16px;font-weight:600}
+  /* Diner avatars: random shapes with eyes that follow the pointer or whatever is scrolling */
+  .avatars{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:44px}
+  .avatar{width:44px;height:44px;overflow:visible;animation:avatar-pop .5s cubic-bezier(.3,1.7,.6,1) var(--d,0ms) both}
+  .menu-tools .avatars{flex:1;min-width:0}
+  .menu-tools .avatar{width:36px;height:36px}
+  .pupil{transition:transform .12s ease-out}
+  @keyframes avatar-pop{from{transform:scale(0) rotate(-25deg);opacity:0}}
   .capture--scan::before{
     content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
     background:linear-gradient(180deg,rgba(11,15,14,.32),transparent 26%,transparent 72%,rgba(11,15,14,.4));
-  }
-  .capture--reading::after{
-    content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
-    background:rgba(11,15,14,.38);
   }
   .corner{position:absolute;width:26px;height:26px;border:2px solid var(--paper);z-index:2}
   .corner--tl{top:18px;left:18px;border-right:0;border-bottom:0}
@@ -153,24 +194,24 @@
   .corner--bl{bottom:18px;left:18px;border-right:0;border-top:0}
   .corner--br{bottom:18px;right:18px;border-left:0;border-top:0}
   .capture-hint{
-    position:absolute;bottom:var(--s3);left:var(--s3);right:var(--s3);
-    width:max-content;max-width:calc(100% - 32px);margin:0 auto;
+    position:absolute;bottom:248px;left:50%;transform:translateX(-50%);
+    width:max-content;max-width:calc(100% - 104px);
     padding:6px 10px;border-radius:var(--r);
     background:var(--paper-raised);color:var(--ink);
     font-size:14px;text-align:center;z-index:2;
   }
-  .scan-line{
-    position:absolute;left:10%;right:10%;top:12%;height:2px;
-    background:var(--paper);z-index:2;
-    animation:sweep 1.8s ease-in-out infinite alternate;
+  .scan-text{
+    position:absolute;left:0;right:0;bottom:0;z-index:2;
+    padding:64px 88px calc(28px + env(safe-area-inset-bottom)) 24px;
+    background:linear-gradient(transparent,rgba(0,0,0,.8) 60%);color:#fff;
   }
-  @keyframes sweep{from{top:12%}to{top:86%}}
 
   /* Sample picker */
   .sample-bar{
     display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
-    gap:var(--s2) var(--s3);margin-top:calc(var(--s1) * -1);
+    gap:var(--s2) var(--s3);padding:var(--s2) var(--s3) 0;background:var(--paper);
   }
+  body:has(#screen-scan[hidden]) .sample-bar{display:none}
 
   /* Reading */
   .progress-block{display:flex;flex-direction:column;gap:var(--s2)}
@@ -197,19 +238,12 @@
 
   /* Menu tools */
   .menu-tools{
-    display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;
-    gap:var(--s3);
+    display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);
   }
-  .menu-tools .hint{flex:1 1 200px;min-width:0}
 
-  /* Chips */
-  .chips{
-    position:sticky;top:0;z-index:4;
-    display:flex;flex-wrap:wrap;gap:var(--s2);
-    padding:var(--s2) 0;
-    background:var(--paper);
-    border-bottom:1px solid var(--line);
-  }
+  /* Chips: menu screen only, in the bottom bar */
+  .chips{display:none;gap:var(--s2);overflow-x:auto;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
   .chip{
     flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;
     min-height:44px;padding:0 12px;
@@ -222,31 +256,70 @@
   .chip[aria-pressed="true"] .count{color:var(--line)}
 
   /* Menu list */
-  .menu-section{margin-top:24px;padding-top:var(--s3);border-top:1px solid var(--line);scroll-margin-top:132px}
+  .menu-section{margin-top:12px;padding-top:var(--s2);border-top:1px solid var(--line);scroll-margin-top:132px}
   .menu-section:first-child{margin-top:0;border-top:0;padding-top:0}
   .section-title{
     margin-bottom:var(--s1);
     text-align:center;font-size:14px;font-weight:600;
     letter-spacing:.16em;text-transform:uppercase;
   }
-  .dish-row{
-    display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;
-    align-items:center;width:100%;padding:12px 0;
-    background:none;border:0;border-bottom:1px dotted var(--line);
-    text-align:left;cursor:pointer;scroll-margin-top:132px;
+  /* One carousel per section: full-bleed row, cards half the screen wide, centred on snap */
+  .menu-section{container-type:inline-size}
+  .dish-list{
+    display:flex;gap:12px;margin:0 calc(-1 * var(--s3));padding:4px calc(25cqi + var(--s3));
+    overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;list-style:none;
   }
-  .dish-row:hover{background:var(--tan-soft)}
+  .dish-list::-webkit-scrollbar{display:none}
+  .dish-list>li{position:relative;flex:0 0 50cqi;min-width:0;scroll-snap-align:center}
+  .dish-card{
+    position:relative;display:block;width:100%;aspect-ratio:1;padding:0;overflow:hidden;
+    background:var(--tan);border:0;border-radius:var(--r);color:#fff;text-align:left;cursor:pointer;
+  }
+  .card-img{position:absolute;inset:0}
+  .card-img img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .2s}
+  .dish-card:hover .card-img img{transform:scale(1.04)}
+  .card-price{
+    position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:999px;
+    background:rgba(0,0,0,.6);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
+  }
+  .card-text{
+    position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:1px;
+    padding:28px 54px 9px 10px;background:linear-gradient(transparent,rgba(0,0,0,.85) 42%);
+  }
+  .card-text .dish-name{
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+    color:#fff;font-size:15px;line-height:1.25;
+  }
+  .card-text :is(.dish-sub,.dish-taste){
+    overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+    color:rgba(255,255,255,.82);font-size:12px;line-height:1.3;
+  }
+  /* + on the centred card (and a check on any dish already on the table) */
+  .dish-add{
+    position:absolute;right:8px;bottom:8px;display:none;place-items:center;
+    width:40px;height:40px;padding:0;border:2px solid #fff;border-radius:50%;
+    background:rgba(0,0,0,.45);color:#fff;font-size:22px;font-weight:700;line-height:1;cursor:pointer;
+  }
+  .dish-add:hover{background:rgba(0,0,0,.7)}
+  li.is-centred .dish-add,.dish-add[aria-pressed="true"]{display:grid}
+  /* ★ on the dish that goes with the centred one in the row being scrolled */
+  li.is-match .dish-card::after{
+    content:"★";position:absolute;top:6px;right:6px;display:grid;place-items:center;
+    width:30px;height:30px;border-radius:50%;background:#F5B700;color:#3A2A00;
+    font-size:18px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.35);
+    animation:avatar-pop .4s cubic-bezier(.3,1.7,.6,1) both;
+  }
+  li.is-match .dish-card{box-shadow:0 0 0 3px #F5B700}
+  .dish-add[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
   .thumb{
     display:grid;place-items:center;flex:0 0 auto;
     width:48px;height:48px;border-radius:var(--r);
     background:var(--tan);color:var(--ink);
     font-size:22px;font-weight:600;line-height:1;
   }
-  .dish-text{display:block;min-width:0;overflow-wrap:anywhere}
   .dish-name{display:block;font-weight:600;line-height:1.35}
   .dish-sub,.dish-taste{display:block;font-size:14px;line-height:1.35;color:var(--muted)}
   .dish-price{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .menu-footer{display:flex;flex-direction:column;gap:var(--s2);margin-top:var(--s4);padding-bottom:var(--s2)}
 
   /* Scan screen extras */
   .recent{margin-top:var(--s2)}
@@ -261,15 +334,6 @@
   .recent-name{display:block;font-weight:600}
   .recent-meta{display:block}
   .chev{font-size:20px;line-height:1;color:var(--muted)}
-  .demo-link{
-    align-self:center;margin-top:auto;
-    min-height:44px;padding:0 var(--s2);
-    background:none;border:0;border-radius:var(--r);
-    color:var(--muted);font-size:14px;text-decoration:underline;
-    text-underline-offset:3px;cursor:pointer;
-  }
-  .demo-link:hover{color:var(--ink)}
-
   /* Dish sheet */
   dialog{
     position:fixed;inset:auto 0 0 0;
@@ -277,7 +341,7 @@
     margin:0 auto;padding:0;border:0;
     max-height:none;background:transparent;color:var(--ink);
   }
-  dialog::backdrop{background:rgba(20,14,10,.58)}
+  dialog::backdrop{background:rgba(0,0,0,.58)}
   .sheet{
     display:flex;flex-direction:column;
     max-height:92dvh;background:var(--paper-raised);
@@ -290,6 +354,14 @@
     height:150px;background:var(--tan);
   }
   .sheet-hero .char{font-size:64px;font-weight:700;line-height:1}
+  .thumb svg{width:100%;height:100%}
+  .sheet-hero .char:has(img){position:absolute;inset:0}
+  .sheet-hero img,.thumb img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+  #dish-credit a{color:inherit}
+  .sheet-hero--map{flex:0 1 auto;height:min(56dvh,400px);min-height:120px}
+  .map-slot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:var(--s2);color:var(--ink);text-decoration:none}
+  .map-slot img{position:absolute;inset:0}
+  .map-slot svg{position:relative;z-index:1;fill:var(--accent);color:#fff;transform:translateY(-40%)} /* pin tip marks the center */
   .sheet-close{position:absolute;top:var(--s2);right:var(--s2)}
   .sheet-body{
     display:flex;flex-direction:column;gap:var(--s3);
@@ -329,40 +401,388 @@
     background:var(--paper-raised);border-top:1px solid var(--line);
   }
 
+  /* ===== Round table dish harmony (from menumate_round_table_dish_harmony_api.html) ===== */
+  :root{--harmony-great:#2E7D5B;--harmony-balanced:#8B7D6B;--harmony-clash:#C84B31}
+  .t-xs{font-size:12px}
+  /* AI Config Status Pill */
+  .ai-status-pill{
+    display:inline-flex;align-items:center;gap:6px;
+    min-height:32px;padding:4px 10px;
+    border-radius:999px;
+    border:1px solid var(--line);
+    background:var(--paper-raised);
+    color:var(--ink);
+    font-size:12px;font-weight:600;
+    cursor:pointer;
+    max-width:100%;
+  }
+  .ai-status-pill:hover{background:var(--tan-soft);border-color:var(--ink)}
+  .ai-dot{
+    width:8px;height:8px;border-radius:50%;flex:0 0 auto;
+    background:var(--harmony-balanced);
+  }
+  .ai-dot--live{background:var(--harmony-great)}
+  .ai-dot--loading{background:var(--accent);animation:pulseDot 1.1s ease-in-out infinite}
+  @keyframes pulseDot{0%,100%{opacity:1}50%{opacity:.35}}
+  .parallel-status{
+    display:flex;align-items:center;gap:8px;
+    padding:8px 10px;border-radius:var(--r);
+    background:var(--paper-raised);border:1px solid var(--line);
+    font-size:13px;color:var(--muted);
+  }
+  /* ===================================================================== */
+  /* ROUND TABLE DISH HARMONY PANEL                                        */
+  /* ===================================================================== */
+  .table-panel{
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:var(--r);
+    overflow:hidden;
+  }
+  .table-panel-head{
+    display:flex;align-items:center;justify-content:space-between;gap:var(--s2);
+    width:100%;min-height:52px;padding:10px 12px;
+    background:var(--paper-raised);border:0;
+    cursor:pointer;text-align:left;
+  }
+  .table-panel-head:hover{background:var(--tan-soft)}
+  .table-panel-title-wrap{
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;
+  }
+  .table-panel-title{
+    font-size:15px;font-weight:700;color:var(--ink);
+  }
+  .table-pill{
+    display:inline-flex;align-items:center;gap:4px;
+    padding:2px 8px;border-radius:999px;
+    font-size:12px;font-weight:600;
+    background:var(--tan-soft);color:var(--ink);
+    border:1px solid var(--line);
+    font-variant-numeric:tabular-nums;
+  }
+  .table-pill--great{
+    background:rgba(46,125,91,.13);color:var(--harmony-great);border-color:rgba(46,125,91,.35);
+  }
+  .table-pill--balanced{
+    background:var(--tan-soft);color:var(--muted);border-color:var(--line);
+  }
+  .table-pill--clash{
+    background:rgba(200,75,49,.13);color:var(--harmony-clash);border-color:rgba(200,75,49,.35);
+  }
+  .table-chevron{
+    display:grid;place-items:center;width:28px;height:28px;flex:0 0 auto;
+    color:var(--muted);transition:transform .22s ease;
+  }
+  .table-panel[data-expanded="true"] .table-chevron{transform:rotate(180deg)}
+
+  .table-panel-body{
+    display:flex;flex-direction:column;gap:12px;
+    padding:10px 12px 14px;
+    border-top:1px solid var(--line);
+  }
+  /* Party Size Stepper & Graph Mode Row */
+  .table-controls-row{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .party-stepper{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:4px 8px;border-radius:var(--r);
+    background:var(--tan-soft);border:1px solid var(--line);
+    font-size:13px;font-weight:600;
+  }
+  .party-btn{
+    display:grid;place-items:center;
+    width:28px;height:28px;border-radius:7px;
+    border:1px solid var(--line);background:var(--paper-raised);
+    font-size:16px;font-weight:700;line-height:1;cursor:pointer;
+  }
+  .party-btn:hover:not(:disabled){background:var(--tan);border-color:var(--ink)}
+  .party-btn:disabled{opacity:.4;cursor:not-allowed}
+  .party-count{
+    min-width:22px;text-align:center;font-variant-numeric:tabular-nums;
+  }
+
+  /* Circular Round Table Canvas */
+  .table-stage-wrap{
+    display:flex;justify-content:center;padding:8px 0 4px;
+  }
+  .table-stage{
+    position:relative;
+    width:min(330px, 100%);
+    aspect-ratio:1/1;
+    display:grid;place-items:center;
+    user-select:none;
+    touch-action:manipulation;
+  }
+  .table-ring-outer{
+    position:absolute;inset:6%;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, var(--paper-raised) 0%, var(--tan-soft) 62%, var(--tan) 100%);
+    border:2px solid var(--line);
+    box-shadow:inset 0 2px 10px rgba(30,23,18,.06), 0 6px 18px rgba(30,23,18,.06);
+  }
+  .table-ring-inner{
+    position:absolute;inset:20%;border-radius:50%;
+    border:1px dashed var(--line);
+    pointer-events:none;
+  }
+
+  /* SVG Graph Layer */
+  .table-svg{
+    position:absolute;inset:0;width:100%;height:100%;
+    z-index:2;overflow:visible;
+  }
+  .harmony-edge-line{
+    transition:stroke-opacity .2s ease, stroke-width .2s ease;
+    pointer-events:none;
+  }
+  .harmony-edge-hit{cursor:pointer}
+  .harmony-edge--active .harmony-edge-line{
+    stroke-width:4px !important;
+    stroke-opacity:1 !important;
+  }
+  .harmony-edge--dim .harmony-edge-line{
+    stroke-opacity:.16 !important;
+  }
+
+  /* Center Hub */
+  .table-hub{
+    position:relative;z-index:3;
+    width:100px;height:100px;border-radius:50%;
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    box-shadow:0 3px 10px rgba(30,23,18,.08);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:6px;
+    pointer-events:none;
+  }
+  .table-hub-score{
+    font-size:21px;font-weight:700;line-height:1.1;
+    font-variant-numeric:tabular-nums;
+  }
+  .table-hub-score--great{color:var(--harmony-great)}
+  .table-hub-score--balanced{color:var(--ink)}
+  .table-hub-score--clash{color:var(--harmony-clash)}
+  .table-hub-label{
+    font-size:10.5px;font-weight:600;line-height:1.2;color:var(--muted);
+    margin-top:2px;
+  }
+
+  /* Dish Plates */
+  .table-plates{
+    position:absolute;inset:0;z-index:4;pointer-events:none;
+  }
+  .table-plate{
+    position:absolute;
+    transform:translate(-50%,-50%);
+    pointer-events:auto;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    background:none;border:0;padding:0;cursor:pointer;
+    transition:left .48s cubic-bezier(.34,1.35,.64,1), top .48s cubic-bezier(.34,1.35,.64,1), transform .18s ease;
+  }
+  .table-plate-disc{
+    width:42px;height:42px;border-radius:50%;
+    background:var(--paper-raised);
+    border:2px solid var(--line);
+    box-shadow:0 2px 6px rgba(30,23,18,.12);
+    display:grid;place-items:center;
+    font-size:18px;font-weight:700;color:var(--ink);
+    transition:border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+  }
+  .table-plate:hover .table-plate-disc{
+    border-color:var(--ink);transform:scale(1.06);
+  }
+  .table-plate[aria-pressed="true"] .table-plate-disc{
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(185,59,43,.22), 0 3px 8px rgba(30,23,18,.16);
+    transform:scale(1.08);
+  }
+  .table-plate-name{
+    max-width:76px;
+    padding:1px 6px;border-radius:999px;
+    background:var(--ink);color:var(--paper);
+    font-size:10px;font-weight:600;line-height:1.35;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+
+  /* Floating Fun Fact Note Card (hover/tap on a plate) */
+  .fun-fact-card{
+    position:absolute;
+    left:50%;bottom:6px;
+    transform:translateX(-50%);
+    z-index:6;
+    width:calc(100% - 16px);max-width:300px;
+    padding:9px 11px;border-radius:var(--r);
+    background:var(--ink);color:var(--paper);
+    box-shadow:0 8px 20px rgba(11,15,14,.28);
+    font-size:12.5px;line-height:1.4;
+    pointer-events:none;
+  }
+  .fun-fact-eyebrow{
+    display:block;font-size:10px;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--tan);margin-bottom:2px;
+  }
+
+  /* Inline Plate Bar & Pairing Insight Banner */
+  .table-insight{
+    background:var(--tan-soft);
+    border:1px solid var(--line);
+    border-radius:var(--r);
+    padding:10px 12px;
+    font-size:13px;line-height:1.4;
+  }
+  .table-insight-head{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;
+    margin-bottom:4px;
+  }
+  .table-insight-pair{font-weight:700;color:var(--ink)}
+  .table-plate-actions{display:flex;gap:8px;margin-top:8px}
+  .btn-mini{
+    display:inline-flex;align-items:center;justify-content:center;gap:4px;
+    min-height:34px;padding:0 10px;
+    border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;
+    border:1px solid var(--line);background:var(--paper-raised);color:var(--ink);
+  }
+  .btn-mini:hover{background:var(--tan)}
+  .btn-mini--accent{
+    background:var(--accent);border-color:var(--accent);color:var(--on-accent);
+  }
+  .btn-mini--accent:hover{background:var(--accent-dark)}
+
+  /* Legend & Actions */
+  .table-legend{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;
+    font-size:12px;color:var(--muted);
+  }
+  .legend-item{display:inline-flex;align-items:center;gap:6px}
+  .legend-swatch{display:inline-block;width:18px;height:0}
+  .legend-swatch--great{border-top:2.8px solid var(--harmony-great)}
+  .legend-swatch--balanced{border-top:2px dashed var(--harmony-balanced)}
+  .legend-swatch--none{border-top:1px dotted var(--line);opacity:.6}
+
+  .table-actions{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .table-actions .btn-mini{flex:1}
+
+  .suggest-banner{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:9px 11px;border-radius:var(--r);
+    background:var(--paper);border:1px solid var(--harmony-great);
+    font-size:13px;
+  }
+  .suggest-text{min-width:0}
+  .suggest-title{display:block;font-weight:700;color:var(--ink)}
+  .suggest-reason{display:block;font-size:12px;color:var(--muted)}
+  .toast{
+    position:fixed;left:50%;top:16px;transform:translateX(-50%);
+    z-index:50;max-width:440px;width:calc(100% - 32px);
+    padding:10px 14px;border-radius:var(--r);
+    background:var(--ink);color:var(--paper);
+    font-size:14px;text-align:center;
+    box-shadow:0 8px 20px rgba(11,15,14,.25);
+  }
+  .pairing-badge{
+    font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;
+    background:rgba(46,125,91,.13);color:var(--harmony-great);
+    border:1px solid rgba(46,125,91,.3);
+  }
+  /* Lightweight Config Info Dialog */
+  .code-snippet{
+    padding:12px;border-radius:var(--r);
+    background:var(--ink);color:var(--paper);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+    font-size:13px;line-height:1.45;overflow-x:auto;
+  }
+  .code-snippet{margin:0}
+  .pname{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .sheet-footer{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .table-plate-disc{overflow:hidden}
+  .table-plate-disc img{display:block;width:100%;height:100%;object-fit:cover}
+  /* Table summary: sits in the menu's bottom bar while the table panel is off screen */
+  .floating-table-bar{
+    flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:8px 12px;border-radius:12px;background:var(--ink);color:var(--paper);
+  }
+  .floating-table-bar[hidden]{display:none}
+  .floating-table-meta{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .floating-table-count{font-size:14px;font-weight:700}
+  .floating-table-score{font-size:12px;opacity:.85}
+  .floating-jump-btn{
+    flex:0 0 auto;min-height:36px;padding:0 12px;border-radius:8px;border:0;
+    background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:600;cursor:pointer;
+  }
+  .floating-jump-btn:hover{background:var(--accent-dark)}
+
   @media (min-width:560px){
-    body{background:var(--tan)}
-    .app{max-width:480px;margin:0 auto;border-inline:1px solid var(--line)}
+    body{background:#000}
+    .app,.sample-bar{width:100%;max-width:480px;margin:0 auto}
     dialog{bottom:24px}
     .sheet{border-radius:var(--r);max-height:min(92dvh,760px)}
   }
-  @media (max-height:700px){
-    .capture{max-height:min(38dvh,340px)}
-    .capture--reading{max-height:min(34dvh,300px)}
+  @media (min-width:760px){
+    /* Phone outline: the app scrolls inside a 390px-wide screen with a 12px frame */
+    :root{--phone-h:min(868px,calc(100dvh - 32px));--view-h:calc(var(--phone-h) - 24px)}
+    body{display:grid;place-items:center;min-height:100dvh}
+    .app{
+      position:relative;width:414px;max-width:none;height:var(--phone-h);min-height:0;
+      overflow:hidden auto;scrollbar-width:none;
+      border:12px solid #1c1c1e;border-radius:48px;box-shadow:0 0 0 2px #6e6e73;
+    }
+    .app::-webkit-scrollbar{display:none}
+    .screen{min-height:var(--view-h)}
+    dialog{width:390px;bottom:calc((100dvh - var(--view-h)) / 2)}
+    dialog::backdrop{inset:0;margin:auto;width:390px;height:var(--view-h);border-radius:36px}
+    .sheet{border-radius:var(--r) var(--r) 36px 36px;max-height:calc(var(--view-h) * .92)}
+
+    /* Sample list: right-aligned against the left edge of the phone, on every screen */
+    .sample-bar,body:has(#screen-scan[hidden]) .sample-bar{
+      position:fixed;top:calc((100dvh - var(--view-h)) / 2 + 36px);right:calc(50% + 231px);
+      display:flex;flex-direction:column;align-items:flex-end;
+      width:auto;margin:0;padding:0;background:none;text-align:right;
+    }
+    .sample-bar .seg{display:flex;flex-direction:column;align-items:flex-end;overflow:visible;background:none;border:0;border-radius:0}
+    .sample-bar .seg button[type]{
+      padding:0 12px 0 0;border:0;border-right:2px solid #3a3a3c;
+      background:none;color:#98989d;text-align:right;width:100%;
+    }
+    .sample-bar .seg button[type]:hover{color:#fff}
+    .sample-bar .seg button[type][aria-pressed="true"]{border-color:#fff;color:#fff}
+    .sample-bar :focus-visible{outline-color:#fff}
   }
-  @media (max-width:360px){
+  @media (max-width:479px){
     .sample-bar{flex-direction:column;align-items:stretch}
     .sample-bar .seg{width:100%}
     .sample-bar .seg button{flex:1 1 0;min-width:0;white-space:normal;padding:4px 8px;line-height:1.2}
+  }
+  @media (max-width:360px){
     .menu-tools .seg button{min-width:44px;padding:0 8px}
-    .dish-row{grid-template-columns:40px minmax(0,1fr) auto;gap:8px}
     .thumb{width:40px;height:40px;font-size:18px}
   }
   @media (prefers-reduced-motion:reduce){
-    .scan-line{animation:none;top:50%}
     progress::-webkit-progress-value{transition:none}
+    .card-img img{transition:none}
+    .ai-dot--loading,.avatar,li.is-match .dish-card::after{animation:none}
+    .pupil{transition:none}
+    .table-plate,.table-plate-disc,.harmony-edge-line{transition:none}
   }
 </style>
 </head>
 <body>
+<div class="sample-bar">
+  <div class="seg" role="group" aria-label="Sample menu">
+    <button type="button" data-sample="cart" aria-pressed="true">Night cart</button>
+    <button type="button" data-sample="tokyo" aria-pressed="false">Tokyo izakaya</button>
+    <button type="button" data-sample="lunch" aria-pressed="false">Lunch specials</button>
+    <button type="button" id="error-demo">Unreadable</button>
+  </div>
+</div>
+
 <div class="app">
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <main>
     <!-- 1 · Scan -->
     <section id="screen-scan" class="screen" aria-labelledby="scan-title">
-      <header class="topbar">
-        <span class="brand">MenuMate</span>
-      </header>
-
-      <div class="capture capture--scan">
+            <div class="capture capture--scan">
         <img id="scan-photo" class="capture-img" src="assets/sample-night-cart.jpg" alt="Sample menu photo: red night-market cart sign with Chinese dish names in yellow">
         <span class="corner corner--tl" aria-hidden="true"></span>
         <span class="corner corner--tr" aria-hidden="true"></span>
@@ -370,33 +790,12 @@
         <span class="corner corner--br" aria-hidden="true"></span>
         <p class="capture-hint">Fit the whole menu in frame</p>
       </div>
-
-      <div class="sample-bar">
-        <span class="t-sm muted">Sample input</span>
-        <div class="seg" role="group" aria-label="Sample menu">
-          <button type="button" data-sample="cart" aria-pressed="true">Night cart</button>
-          <button type="button" data-sample="tokyo" aria-pressed="false">Tokyo izakaya</button>
-        </div>
-      </div>
-
-      <div class="intro">
+      <div class="scan-text">
         <h1 id="scan-title" class="display" data-screen-title tabindex="-1">Can I Have Uh</h1>
-        <p class="lead muted">Translate Any Food</p>
+        <p>Translate Any Food</p>
       </div>
 
-      <div class="stack">
-        <button class="btn btn-primary" id="scan-btn" type="button">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>
-          </svg>
-          Scan menu
-        </button>
-        <button class="btn btn-secondary" id="upload-btn" type="button">Upload a photo</button>
-      </div>
-
-      <div class="recent" id="recent" aria-live="polite"></div>
-
-      <button class="demo-link" id="error-demo" type="button">Demo: show the unreadable-menu state</button>
+      <div class="recent" id="recent" aria-live="polite" hidden></div>
     </section>
 
     <!-- 2 · Reading -->
@@ -408,15 +807,31 @@
 
       <p class="t-sm muted" id="reading-source">Night Cart · Chinese · street cart</p>
 
-      <div class="capture capture--reading">
-        <img id="reading-photo" class="capture-img" src="assets/sample-night-cart.jpg" alt="">
-        <span class="scan-line" aria-hidden="true"></span>
+      <div class="reading-stage">
+        <canvas class="bubbles" id="bubbles" aria-hidden="true"></canvas>
+        <p class="scan-pct" id="scan-pct" aria-hidden="true">0%</p>
+      </div>
+
+      <div class="diners" role="group" aria-labelledby="diners-label">
+        <p class="status" id="diners-label">How many are eating?</p>
+        <div class="diner-btns" id="diner-btns">
+          <button class="chip" type="button" data-diners="1" aria-pressed="false">1</button>
+          <button class="chip" type="button" data-diners="2" aria-pressed="false">2</button>
+          <button class="chip" type="button" data-diners="3" aria-pressed="false">3</button>
+          <button class="chip" type="button" data-diners="4" aria-pressed="false">4</button>
+          <button class="chip" type="button" data-diners="5" aria-pressed="false">5</button>
+          <button class="chip" type="button" data-diners="6" aria-pressed="false" aria-label="6 or more">More</button>
+        </div>
+        <div class="avatars" id="reading-avatars" aria-hidden="true"></div>
       </div>
 
       <div class="progress-block">
         <p class="status" id="reading-status" aria-live="polite">Reading dish 1 of 11…</p>
         <progress id="scan-progress" max="11" value="1" aria-labelledby="reading-status">1 of 11</progress>
-        <p class="t-sm muted">This usually takes about 10 seconds.</p>
+        <div class="parallel-status" id="reading-graph-status" aria-live="polite">
+          <span class="ai-dot ai-dot--loading" id="reading-graph-dot" aria-hidden="true"></span>
+          <span id="reading-graph-text">Building pairing graph &amp; fun facts in parallel…</span>
+        </div>
       </div>
     </section>
 
@@ -466,26 +881,103 @@
           <h1 id="menu-title" class="bar-title" data-screen-title tabindex="-1">Night Cart · 夜市小吃车</h1>
           <p class="t-sm muted" id="menu-meta">Chinese · street cart · 11 dishes · Scanned just now</p>
         </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" data-open-map type="button" aria-label="Show restaurant on map" aria-haspopup="dialog" title="Map">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          </button>
+          <button class="icon-btn" id="menu-export" type="button" aria-label="Export menu" title="Export">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>
+          </button>
+        </div>
       </header>
 
       <div class="menu-tools">
-        <p class="t-sm muted hint">Tap a dish for ingredients, taste and origin.</p>
+        <div class="avatars" id="menu-avatars" aria-hidden="true"></div>
         <div class="seg" role="group" aria-label="Menu language">
           <button id="lang-en" type="button" aria-pressed="true">EN</button>
           <button id="lang-native" type="button" aria-pressed="false">中文</button>
         </div>
       </div>
 
-      <div class="chips" id="chips" role="group" aria-label="Menu sections"></div>
       <p class="sr-only" id="filter-status" aria-live="polite"></p>
+
+      <!-- Round Table Dish Harmony Panel -->
+      <section class="table-panel" id="table-panel" data-expanded="false" aria-label="Your Table Harmony">
+        <button class="table-panel-head" id="table-panel-toggle" type="button" aria-expanded="false" aria-controls="table-panel-body">
+          <span class="table-panel-title-wrap">
+            <span class="table-panel-title">Your Table</span>
+            <span class="table-pill" id="table-count-pill">0 dishes</span>
+            <span class="table-pill" id="table-harmony-pill" hidden>—</span>
+          </span>
+          <span class="table-chevron" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <path d="M6 9l6 6 6-6"/>
+            </svg>
+          </span>
+        </button>
+
+        <div class="table-panel-body" id="table-panel-body" hidden>
+          <!-- Party Size Stepper & AI Graph Status -->
+          <div class="table-controls-row">
+            <div class="party-stepper" role="group" aria-label="Party size">
+              <span>Party</span>
+              <button class="party-btn" id="party-dec" type="button" aria-label="Decrease party size">−</button>
+              <span class="party-count" id="party-count">2</span>
+              <button class="party-btn" id="party-inc" type="button" aria-label="Increase party size">+</button>
+            </div>
+
+            <button class="ai-status-pill" id="table-ai-status" type="button" title="Click for config.local.js setup details">
+              <span class="ai-dot" id="table-ai-dot" aria-hidden="true"></span>
+              <span id="table-ai-text">AI Graph: Local fallback</span>
+            </button>
+          </div>
+
+          <div class="table-stage-wrap">
+            <div class="table-stage" id="table-stage">
+              <div class="table-ring-outer" aria-hidden="true"></div>
+              <div class="table-ring-inner" aria-hidden="true"></div>
+              <svg class="table-svg" id="table-svg" viewBox="0 0 330 330" aria-label="Dish recommendation graph"></svg>
+              <div class="table-hub" id="table-hub"></div>
+              <div class="table-plates" id="table-plates"></div>
+              <div class="fun-fact-card" id="fun-fact-card" hidden aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div class="table-insight" id="table-insight" aria-live="polite"></div>
+
+          <div class="table-legend" aria-label="Recommendation edge legend">
+            <span class="legend-item"><span class="legend-swatch legend-swatch--great"></span>Strong (closer)</span>
+            <span class="legend-item"><span class="legend-swatch legend-swatch--balanced"></span>Mild (farther)</span>
+            <span class="legend-item"><span class="legend-swatch legend-swatch--none"></span>No line = not paired</span>
+          </div>
+
+          <div id="table-suggestion" hidden></div>
+
+          <div class="table-actions">
+            <button class="btn-mini btn-mini--accent" id="table-suggest-btn" type="button">Suggest next</button>
+            <button class="btn-mini" id="table-clear-btn" type="button">Clear</button>
+          </div>
+        </div>
+      </section>
 
       <div id="menu-list"></div>
 
-      <div class="menu-footer">
-        <button class="btn btn-secondary" id="rescan" type="button">Scan another menu</button>
-      </div>
     </section>
   </main>
+  <!-- Shared by the scan and menu screens -->
+  <div class="fabs">
+    <div class="floating-table-bar" id="floating-table-bar" hidden>
+      <div class="floating-table-meta">
+        <span class="floating-table-count" id="floating-table-count">0 dishes on table</span>
+        <span class="floating-table-score" id="floating-table-score">Add another dish for harmony</span>
+      </div>
+      <button class="floating-jump-btn" id="floating-jump-btn" type="button">Jump to table</button>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Menu sections"></div>
+    <button class="fab" data-open-map type="button" aria-label="Show restaurant on map" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
+    <button class="fab" id="upload-btn" type="button" aria-label="Upload a photo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></button>
+    <button class="fab fab--primary" id="scan-btn" type="button" aria-label="Scan menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  </div>
 </div>
 
 <!-- 5 · Dish detail -->
@@ -500,6 +992,7 @@
       </button>
     </div>
     <div class="sheet-body">
+      <p class="t-sm muted" id="dish-credit" hidden></p>
       <div class="sheet-head">
         <h2 class="sheet-title" id="dish-title" tabindex="-1">Dish</h2>
         <p class="sheet-sub" id="dish-sub"></p>
@@ -517,6 +1010,10 @@
         <h3>Where it's from</h3>
         <p id="dish-origin"></p>
       </section>
+      <section class="sheet-section" id="dish-fact-section" hidden>
+        <h3>Fun fact</h3>
+        <p id="dish-fun-fact"></p>
+      </section>
       <section class="sheet-section">
         <h3>Good with</h3>
         <div class="pairings" id="dish-pairings"></div>
@@ -524,7 +1021,34 @@
       <p class="allergens" id="dish-allergens"></p>
     </div>
     <footer class="sheet-footer">
-      <button class="btn btn-primary" id="sheet-back" type="button">Back to menu</button>
+      <button class="btn btn-primary" id="sheet-toggle-table" type="button">Add to table</button>
+      <button class="btn btn-secondary" id="sheet-back" type="button">Back to menu</button>
+    </footer>
+  </article>
+</dialog>
+
+<!-- 6 · Map: one sample map picture for every menu -->
+<dialog id="map-dialog" aria-labelledby="map-title">
+  <article class="sheet">
+    <div class="sheet-hero sheet-hero--map">
+      <a class="map-slot" data-yelp target="_blank" rel="noopener noreferrer" aria-label="Open this place on Yelp in a new tab">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <img src="assets/map.jpg" alt="">
+      </a>
+      <button class="icon-btn icon-btn--bordered sheet-close" id="map-close" type="button" aria-label="Close map">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 class="sheet-title" id="map-title"></h2>
+        <p class="sheet-sub" id="map-sub"></p>
+      </div>
+    </div>
+    <footer class="sheet-footer">
+      <a class="btn btn-primary" data-yelp target="_blank" rel="noopener noreferrer">Open in Yelp</a>
     </footer>
   </article>
 </dialog>
@@ -533,6 +1057,31 @@
   <p style="padding:16px">This prototype needs JavaScript to simulate scanning the menu.</p>
 </noscript>
 
+<!-- Written by tools/dish_images.py: Openverse photos per dish, with CC credits. -->
+<!-- 6 · Lightweight config.local.js Info Dialog -->
+<dialog id="config-info-dialog" aria-labelledby="config-info-title">
+  <article class="sheet">
+    <div class="sheet-body">
+      <div class="topbar">
+        <h2 class="bar-title" id="config-info-title">Local API Key Setup</h2>
+        <button class="icon-btn icon-btn--bordered" id="config-info-close" type="button" aria-label="Close setup info">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"/>
+          </svg>
+        </button>
+      </div>
+      <p class="t-sm" id="config-info-status"></p>
+      <p class="t-sm muted">Create a file named <strong>config.local.js</strong> in the same folder as this HTML file with the following line:</p>
+      <pre class="code-snippet">const API_KEY = "YOUR_GEMINI_API_KEY_HERE";</pre>
+      <p class="t-xs muted">Keep <code>config.local.js</code> out of version control (add it to <code>.gitignore</code>). When <code>API_KEY</code> is absent or left as the placeholder, MenuMate automatically uses its local recommendation graph without errors.</p>
+      <button class="btn btn-primary" id="config-info-done" type="button">Got it</button>
+    </div>
+  </article>
+</dialog>
+
+<!-- Optional, git-ignored: const API_KEY = "..."; enables the live Gemini pairing graph -->
+<script src="config.local.js"></script>
+<script src="assets/dishes/photos.js"></script>
 <script>
   'use strict';
 
@@ -542,7 +1091,8 @@
     second supplied stall photo, since the cart sign itself shows no prices.
     Tokyo: the menu on the leather board — head cuts, offal, rare cuts, cuts and the
     ¥900 set, with the printed English names and ¥140/¥220/¥320/¥525 bands.
-    Descriptions and origins are written for this prototype, not printed on the menus.
+    Lunch: all 17 items and prices on the printed slip; section names are ours.
+    Descriptions, origins and allergens are written for this prototype, not printed on the menus.
   */
   const SAMPLES = [
     {
@@ -551,6 +1101,7 @@
       native: '夜市小吃车',
       meta: 'Chinese · street cart',
       photo: 'assets/sample-night-cart.jpg',
+      yelp: 'https://www.yelp.com/search?find_desc=Chinese+street+food',
       photoAlt: 'red night-market cart sign with Chinese dish names in yellow',
       langLabel: '中文',
       sections: [
@@ -688,6 +1239,7 @@
       native: '日本再生酒場',
       meta: 'Tokyo · grilled offal',
       photo: 'assets/sample-tokyo-menu.jpg',
+      yelp: 'https://www.yelp.com/search?find_desc=Nippon+Saisei+Sakaba&find_loc=Tokyo%2C+Japan',
       photoAlt: 'handwritten izakaya menu clipped to a leather board',
       langLabel: '日本語',
       sections: [
@@ -973,6 +1525,213 @@
           allergens: 'Depends on the cuts — ask the chef.'
         }
       ]
+    },
+    {
+      id: 'lunch',
+      name: 'Lunch Specials',
+      native: '午餐推薦',
+      meta: 'Chinese · lunch menu',
+      currency: '$',
+      photo: 'assets/sample-lunch.jpg',
+      yelp: 'https://www.yelp.com/search?find_desc=Cantonese+lunch',
+      photoAlt: 'printed lunch specials slip with Chinese and English dish names on a dark patterned table',
+      langLabel: '中文',
+      sections: [
+        { id: 'bites', label: 'Small bites', short: 'Bites' },
+        { id: 'greens', label: 'Greens', short: 'Greens' },
+        { id: 'mains', label: 'Mains', short: 'Mains' },
+        { id: 'noodles', label: 'Noodles', short: 'Noodles' },
+        { id: 'congee', label: 'Congee', short: 'Congee' }
+      ],
+      dishes: [
+        {
+          id: "lunch-siumai", section: "bites",
+          native: "香菇雞燒賣", roman: "xiānggū jī shāomài", en: "Chicken & mushroom siu mai",
+          price: "7.25", tags: ["Steamed"],
+          taste: "juicy · savoury · mushroom",
+          ingredients: "Chicken, shiitake mushroom, thin wheat wrapper",
+          desc: "Open-topped steamed dumplings filled with chicken and mushroom.",
+          origin: "A dim sum classic; siu mai are usually made with pork and shrimp.",
+          pairings: ["lunch-chickenfeet", "lunch-waterspinach"],
+          allergens: "Likely: wheat, soy — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-chickenfeet", section: "bites",
+          native: "客家鹽焗雞爪", roman: "kèjiā yánjú jīzhuǎ", en: "Salt baked chicken feet",
+          price: "10.50", tags: [],
+          taste: "salty · chewy · gelatinous",
+          ingredients: "Chicken feet, salt, spices",
+          desc: "Chicken feet seasoned in the Hakka salt-baked style. Chewy skin and small bones; you nibble around them.",
+          origin: "Salt baking is a signature Hakka cooking method, best known from salt-baked chicken.",
+          pairings: ["lunch-siumai", "lunch-frogcongee"],
+          allergens: "None listed — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-giantclam", section: "bites",
+          native: "金銀蒜蒸貴妃蚌 (隻)", roman: "jīnyín suàn zhēng guìfēi bàng", en: "Garlic steamed giant clam (each)",
+          price: "11.00", tags: ["Seafood", "Steamed"],
+          taste: "sweet · garlicky · tender",
+          ingredients: "Giant clam, fried garlic, raw garlic",
+          desc: "One clam steamed under a mix of fried and fresh garlic. Priced per clam.",
+          origin: "'Gold and silver garlic' means garlic used both fried (gold) and raw (silver).",
+          pairings: ["lunch-friedoyster", "lunch-yamleaves"],
+          allergens: "Likely: shellfish — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-friedoyster", section: "bites",
+          native: "酥炸生蠔 (4 pcs)", roman: "sūzhá shēngháo", en: "Deep fried oyster (4 pieces)",
+          price: "18.00", tags: ["Seafood", "Fried"],
+          taste: "crisp · briny · creamy",
+          ingredients: "Oysters, batter, oil",
+          desc: "Four oysters fried in a crisp coating, soft and briny inside.",
+          origin: "Crisp-fried oysters are a common Cantonese seafood-house starter.",
+          pairings: ["lunch-giantclam", "lunch-waterspinach"],
+          allergens: "Likely: shellfish, wheat — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-waterspinach", section: "greens",
+          native: "椒絲腐乳炒通菜 (廚)", roman: "jiāosī fǔrǔ chǎo tōngcài", en: "Stir-fry water spinach with bean curd",
+          price: "12.00", heat: "Mild", tags: [],
+          taste: "salty · garlicky · crunchy",
+          ingredients: "Water spinach, fermented bean curd, chilli",
+          desc: "Hollow-stemmed greens stir-fried with fermented bean curd and shredded chilli. Salty and a little funky.",
+          origin: "Water spinach with fermented bean curd is a Cantonese home-style favourite.",
+          pairings: ["lunch-porkfillet", "lunch-grouperbelly"],
+          allergens: "Likely: soy — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-yamleaves", section: "greens",
+          native: "蒜蓉炒薯尖苗 (廚)", roman: "suànróng chǎo shǔjiān miáo", en: "Stir-fried yam leaves with garlic",
+          price: "12.00", tags: [],
+          taste: "soft · green · garlicky",
+          ingredients: "Yam leaves, garlic, oil",
+          desc: "Tender young leaves stir-fried with minced garlic. The plainest green on the list.",
+          origin: "Sweet potato leaves are an everyday green in southern China and Taiwan.",
+          pairings: ["lunch-crabtofu", "lunch-grouperbelly"],
+          allergens: "None listed — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-porkfillet", section: "mains",
+          native: "椒鹽豬柳", roman: "jiāoyán zhūliǔ", en: "Crispy salt & pepper pork tenderloin fillet",
+          price: "22.00", tags: ["Fried"],
+          taste: "crisp · peppery · salty",
+          ingredients: "Pork tenderloin, salt, pepper, starch",
+          desc: "Strips of pork fried crisp and tossed with salt and pepper.",
+          origin: "'Jiāoyán' (pepper-salt) is a dry seasoning used on fried meat and seafood.",
+          pairings: ["lunch-waterspinach", "lunch-yamleaves"],
+          allergens: "Likely: wheat — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-basilclams", section: "mains",
+          native: "豉椒炒蜆", roman: "chǐjiāo chǎo xiǎn", en: "Basil stir-fried clams with black bean sauce",
+          price: "26.00", heat: "Mild", tags: ["Seafood"],
+          taste: "savoury · bean · briny",
+          ingredients: "Clams, fermented black beans, peppers, basil",
+          desc: "Clams in the shell, stir-fried with fermented black beans, peppers and basil.",
+          origin: "Clams with black bean sauce are a staple of Cantonese seafood restaurants.",
+          pairings: ["lunch-yamleaves", "lunch-wagyulomein"],
+          allergens: "Likely: shellfish, soy — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-wineclams", section: "mains",
+          native: "上湯醉蜆", roman: "shàngtāng zuì xiǎn", en: "Steamed clams with wine broth",
+          price: "28.00", tags: ["Seafood"],
+          taste: "light · winey · briny",
+          ingredients: "Clams, stock, cooking wine",
+          desc: "Clams in a clear broth with cooking wine. Lighter than the black bean version.",
+          origin: "'Zuì' means drunken: cooked with wine.",
+          pairings: ["lunch-yamleaves", "lunch-porkfillet"],
+          allergens: "Likely: shellfish, alcohol — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-crabtofu", section: "mains",
+          native: "蟹黃海鮮豆腐煲", roman: "xièhuáng hǎixiān dòufu bāo", en: "Crab roe seafood tofu in clay pot",
+          price: "28.00", tags: ["Seafood", "Clay pot"],
+          taste: "silky · rich · briny",
+          ingredients: "Tofu, crab roe, mixed seafood",
+          desc: "Soft tofu and seafood in a rich crab roe sauce, served bubbling in a clay pot.",
+          origin: "'Bāo' is the clay pot, which keeps the dish hot at the table.",
+          pairings: ["lunch-yamleaves", "lunch-waterspinach"],
+          allergens: "Likely: shellfish, soy, egg — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-grouperbelly", section: "mains",
+          native: "豉油皇魚骨腩", roman: "chǐyóuhuáng yúgǔ nǎn", en: "Supreme soy sauce grouper bone-belly",
+          price: "28.00", tags: ["Fish"],
+          taste: "savoury · rich · tender",
+          ingredients: "Grouper belly on the bone, soy sauce",
+          desc: "Fatty cuts of grouper, bones in, in a seasoned soy sauce.",
+          origin: "'Chǐyóuhuáng' (soy sauce king) is a seasoned soy sauce common in Cantonese cooking.",
+          pairings: ["lunch-waterspinach", "lunch-yamleaves"],
+          allergens: "Likely: fish, soy, wheat — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-porknoodles", section: "noodles",
+          native: "豉油皇豬柳炒幼麵", roman: "chǐyóuhuáng zhūliǔ chǎo yòumiàn", en: "Soy sauce stir-fried noodles with pork tenderloin fillet",
+          price: "22.00", tags: [],
+          taste: "smoky · soy · springy",
+          ingredients: "Thin noodles, pork tenderloin, soy sauce",
+          desc: "Thin noodles stir-fried with soy sauce and strips of pork.",
+          origin: "Soy sauce noodles are a Cantonese breakfast and lunch standard.",
+          pairings: ["lunch-yamleaves", "lunch-siumai"],
+          allergens: "Likely: wheat, soy, egg — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-wagyuudon", section: "noodles",
+          native: "黑椒美國和牛炒烏冬", roman: "hēijiāo Měiguó héniú chǎo wūdōng", en: "Stir-fried domestic wagyu and udon with black pepper",
+          price: "30.00", heat: "Mild", tags: ["Beef"],
+          taste: "peppery · beefy · chewy",
+          ingredients: "Thick udon noodles, American wagyu beef, black pepper",
+          desc: "Thick, chewy noodles stir-fried with wagyu beef and black pepper. The Chinese name says American wagyu.",
+          origin: "Udon is Japanese; stir-frying it with black pepper beef is a Hong Kong-style dish.",
+          pairings: ["lunch-yamleaves", "lunch-waterspinach"],
+          allergens: "Likely: wheat, soy — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-wagyulomein", section: "noodles",
+          native: "薑蔥和牛撈粗麵", roman: "jiāngcōng héniú lāo cūmiàn", en: "Domestic wagyu ginger-scallion lo mein",
+          price: "32.00", tags: ["Beef"],
+          taste: "gingery · beefy · springy",
+          ingredients: "Thick noodles, wagyu beef, ginger, scallion",
+          desc: "Thick noodles tossed with wagyu beef, ginger and scallion.",
+          origin: "'Lo' means tossed: the noodles are mixed with sauce, not fried.",
+          pairings: ["lunch-waterspinach", "lunch-basilclams"],
+          allergens: "Likely: wheat, soy, egg — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-clamchowfun", section: "noodles",
+          native: "貴妃蚌韭黃干炒河粉", roman: "guìfēi bàng jiǔhuáng gānchǎo héfěn", en: "Giant clam chow fun",
+          price: "32.00", tags: ["Seafood"],
+          taste: "smoky · sweet · chewy",
+          ingredients: "Wide rice noodles, giant clam, yellow chives",
+          desc: "Wide rice noodles dry-fried with clam and yellow chives.",
+          origin: "Dry-fried chow fun is usually made with beef; this one swaps in clam.",
+          pairings: ["lunch-yamleaves", "lunch-siumai"],
+          allergens: "Likely: shellfish, soy — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-groupercongee", section: "congee",
+          native: "石斑魚骨腩滾粥", roman: "shíbānyú gǔnǎn gǔn zhōu", en: "Grouper bone-belly congee",
+          price: "28.00", tags: ["Fish"],
+          taste: "smooth · mild · savoury",
+          ingredients: "Rice porridge, grouper belly on the bone",
+          desc: "Smooth rice porridge cooked with grouper belly. Watch for bones.",
+          origin: "'Gǔn' means boiled: the fish is cooked in the hot congee.",
+          pairings: ["lunch-chickenfeet", "lunch-siumai"],
+          allergens: "Likely: fish — not printed on the menu, so ask the staff."
+        },
+        {
+          id: "lunch-frogcongee", section: "congee",
+          native: "生滾田雞粥", roman: "shēnggǔn tiánjī zhōu", en: "Frog congee",
+          price: "32.00", tags: ["Frog"],
+          taste: "smooth · mild · delicate",
+          ingredients: "Rice porridge, frog",
+          desc: "Rice porridge with pieces of frog, which is mild and a bit like chicken. Small bones.",
+          origin: "The Chinese name for frog here, 'tiánjī', literally means field chicken.",
+          pairings: ["lunch-chickenfeet", "lunch-siumai"],
+          allergens: "None listed — not printed on the menu, so ask the staff."
+        }
+      ]
     }
   ];
 
@@ -1074,6 +1833,56 @@
       contrast(accent, paper) >= 3 && contrast(accent, onAccent) >= 4.5, 'Palette contrast', tokens);
   }
 
+  const PHOTOS = window.DISH_PHOTOS || {};
+  const safeUrl = url => /^https?:\/\//i.test(url) ? url : '#'; // credits come from a third-party API
+  const dishPicture = dish => PHOTOS[dish.id]
+    ? '<img src="' + esc(PHOTOS[dish.id].src) + '" alt="" loading="lazy">'
+    : ''; // scraped photos only: no photo, empty tile
+
+  // Pair weight: +2 for a dish's first listed pairing, +1 for its second (both ways),
+  // plus the pairing graph's edge weight (0–1) so every row has a best match.
+  function pairWeight(a, b) {
+    const w = (x, y) => x.pairings[0] === y.id ? 2 : x.pairings[1] === y.id ? 1 : 0;
+    const edge = graphBySample[activeSample.id]?.edgesMap[edgeKey(a.id, b.id)];
+    return w(a, b) + w(b, a) + (edge ? edge.weight : 0);
+  }
+  const positions = rows => new Map(rows.flatMap(row => row.map((d, i) => [d, i])));
+
+  // Sum of weight × index distance over pairs in different rows: how far rows must scroll to line up.
+  function rowCost(rows) {
+    const pos = positions(rows);
+    let cost = 0;
+    rows.forEach((row, r) => rows.slice(r + 1).forEach(other => row.forEach(a => other.forEach(b => {
+      cost += pairWeight(a, b) * Math.abs(pos.get(a) - pos.get(b));
+    }))));
+    return cost;
+  }
+
+  // Order each section's dishes so best pairs in other rows sit at the same index.
+  // ponytail: barycenter heuristic, not optimal; exact search if rows grow past ~15
+  function orderRows(rows) {
+    const cur = rows.map(row => row.slice());
+    let best = rows, bestCost = rowCost(rows);
+    for (let pass = 0; pass < 4; pass++) {
+      cur.forEach((row, r) => {
+        const pos = positions(cur);
+        const key = new Map(row.map((d, i) => {
+          let sum = 0, total = 0;
+          cur.forEach((other, o) => o !== r && other.forEach(b => {
+            const w = pairWeight(d, b);
+            sum += w * pos.get(b);
+            total += w;
+          }));
+          return [d, total ? sum / total : i]; // no partners: keep its place
+        }));
+        cur[r] = row.slice().sort((a, b) => key.get(a) - key.get(b));
+      });
+      const cost = rowCost(cur);
+      if (cost < bestCost) [best, bestCost] = [cur.map(row => row.slice()), cost];
+    }
+    return best;
+  }
+
   let selectedSample = SAMPLES[0];
   let activeSample = SAMPLES[0];
   let lastScanned = null;
@@ -1083,6 +1892,809 @@
   let currentDish = null;
   let scanTimer = null;
   let scanRun = 0;
+
+  /* ===== Round table dish harmony (ported from menumate_round_table_dish_harmony_api.html) ===== */
+  const MENU_AI_CONFIG = {
+    model: 'gemini-2.5-flash',
+    endpoint: 'https://generativelanguage.googleapis.com/v1beta/models'
+  };
+
+  function hasValidApiKey() {
+    return typeof API_KEY !== 'undefined' &&
+      typeof API_KEY === 'string' &&
+      Boolean(API_KEY.trim()) &&
+      API_KEY.trim() !== 'YOUR_GEMINI_API_KEY_HERE';
+  }
+
+  let toastTimer = null;
+  function showToast(message) {
+    const node = el('toast');
+    node.textContent = message;
+    node.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { node.hidden = true; }, 3400);
+  }
+
+  const configDialog = el('config-info-dialog');
+  const MAX_TABLE_DISHES = 10;
+  const tableBySample = {};  // { [sampleId]: string[] }
+  const graphBySample = {};  // { [sampleId]: { source, status, nodes, edgesMap, funFacts } }
+  let partySize = 2; // 1–10
+  let tableExpanded = false;
+  let inspectedPlateId = null;
+  let hoveredPlateId = null;
+  let inspectedEdgeKey = null;
+  let currentSuggestion = null;
+  let tablePanelInView = true;
+
+  function edgeKey(idA, idB) {
+    return idA < idB ? idA + '__' + idB : idB + '__' + idA;
+  }
+
+  function getTableIds(sampleId = activeSample.id) {
+    if (!tableBySample[sampleId]) tableBySample[sampleId] = [];
+    return tableBySample[sampleId];
+  }
+
+  function getTableDishes(sample = activeSample) {
+    return getTableIds(sample.id)
+      .map(id => sample.byId[id])
+      .filter(Boolean);
+  }
+
+  function isOnTable(dishId, sampleId = activeSample.id) {
+    return getTableIds(sampleId).includes(dishId);
+  }
+
+  function getActiveGraph(sample = activeSample) {
+    if (!graphBySample[sample.id]) {
+      graphBySample[sample.id] = buildFallbackGraph(sample);
+    }
+    return graphBySample[sample.id];
+  }
+  /* ===================================================================== */
+  /* RECOMMENDATION GRAPH ENGINE: GEMINI API + SMART FALLBACK              */
+  /* ===================================================================== */
+  function extractDishTraits(dish) {
+    const text = [
+      dish.heat || '',
+      (dish.tags || []).join(' '),
+      dish.taste || '',
+      dish.ingredients || ''
+    ].join(' ').toLowerCase();
+
+    return {
+      isBroth: dish.section === 'ricenoodles' || /\bbroth\b/.test(text),
+      isGriddle: dish.section === 'griddle',
+      isSide: dish.section === 'sides',
+      isHot: dish.heat === 'Hot' || /numbing|sichuan/.test(text),
+      isSpicy: dish.heat === 'Hot' || dish.heat === 'Medium' || /chilli|chili/.test(text),
+      isMild: dish.heat === 'Mild' || /\bmild\b|\blight\b|\bgentlest\b|\bclean\b/.test(text),
+      isCooling: /\begg\b|\blight\b|\bgreens\b|\bclean\b|\blemon\b/.test(text),
+      isAcidic: /sour|pickled|lemon|tangy|tomato/.test(text),
+      isRichFatty: /\brich\b|\bfat\b|\bbutter\b|\bcreamy\b|caul|belly|bacon/.test(text),
+      isSmoky: /smoky|smoked|charred|blistered|crisp/.test(text),
+      isCrunchyLean: /crunchy|snappy|\blean\b|\bclean\b/.test(text),
+      isSoftCreamy: /creamy|\bsoft\b|\btare\b|\bbutter\b/.test(text),
+      isTareMiso: /\btare\b|\bmiso\b/.test(text),
+      isSaltedClean: /\bsalt\b|salted/.test(text) && !/\btare\b|\bmiso\b/.test(text),
+      isMineralIron: /iron|mineral|liver|spleen/.test(text),
+      isHeavyStarch: dish.section === 'griddle' || dish.section === 'sides'
+    };
+  }
+
+  /**
+   * Deterministic local fallback graph (used when API_KEY is missing/placeholder or API fails).
+   * Unrecommended pairs have NO edge.
+   */
+  function buildFallbackGraph(sample) {
+    const edgesMap = {};
+    const funFacts = {};
+
+    sample.dishes.forEach(dish => {
+      funFacts[dish.id] = dish.origin || (dish.en + ' is a classic local specialty from this menu.');
+    });
+
+    for (let i = 0; i < sample.dishes.length; i++) {
+      for (let j = i + 1; j < sample.dishes.length; j++) {
+        const dishA = sample.dishes[i];
+        const dishB = sample.dishes[j];
+        const a = extractDishTraits(dishA);
+        const b = extractDishTraits(dishB);
+        const curated =
+          (dishA.pairings && dishA.pairings.includes(dishB.id)) ||
+          (dishB.pairings && dishB.pairings.includes(dishA.id));
+
+        let score = 0.42;
+        let reason = '';
+        const hasContrast = (fn1, fn2) => (fn1(a) && fn2(b)) || (fn1(b) && fn2(a));
+
+        // Clashes -> drop edge completely (not recommended together)
+        if ((a.isRichFatty && b.isRichFatty && !a.isAcidic && !b.isAcidic) ||
+            (a.isMineralIron && b.isMineralIron) ||
+            (a.isHot && b.isHot)) {
+          score -= 0.45;
+        }
+        if (a.isHeavyStarch && b.isHeavyStarch && !curated && !a.isAcidic && !b.isAcidic) {
+          score -= 0.25;
+        }
+
+        if (hasContrast(t => t.isBroth, t => t.isGriddle || t.isSide)) {
+          score += 0.30;
+          reason = 'Warm broth balances the smoky griddle dish.';
+        } else if (hasContrast(t => t.isAcidic, t => t.isRichFatty || t.isSmoky || t.isGriddle)) {
+          score += 0.28;
+          reason = 'Bright acidity cuts cleanly through the richness.';
+        } else if (hasContrast(t => t.isHot || t.isSpicy, t => t.isMild && t.isCooling)) {
+          score += 0.26;
+          reason = 'Gentle, cooling dish balances the chilli heat.';
+        } else if (hasContrast(t => t.isCrunchyLean, t => t.isSoftCreamy || t.isRichFatty)) {
+          score += 0.28;
+          reason = 'Crisp, lean bite contrasts the soft, rich cut.';
+        } else if (hasContrast(t => t.isTareMiso || t.isSmoky, t => t.isSaltedClean)) {
+          score += 0.20;
+          reason = 'Clean salted seasoning lifts the deeper glaze.';
+        }
+
+        if (dishA.section !== dishB.section) score += 0.08;
+        if (curated) {
+          score = Math.max(score + 0.25, 0.86);
+          if (!reason) reason = 'House-recommended pairing with complementary textures.';
+        }
+
+        // Only store an edge if recommended (weight >= 0.35); otherwise NO edge
+        if (score >= 0.35) {
+          const weight = Math.max(0.35, Math.min(0.98, Number(score.toFixed(2))));
+          const key = edgeKey(dishA.id, dishB.id);
+          edgesMap[key] = {
+            from: dishA.id,
+            to: dishB.id,
+            weight,
+            reason: reason || 'Balanced pairing that works nicely together on the table.'
+          };
+        }
+      }
+    }
+
+    return {
+      source: 'fallback',
+      status: 'ready',
+      nodes: sample.dishes.map(d => d.id),
+      edgesMap,
+      funFacts
+    };
+  }
+
+  /**
+   * Calls Gemini API using global `API_KEY` from `config.local.js`.
+   * Requests strict JSON with non-taste `funFacts` and weighted `edges` (omitting unrecommended pairs).
+   */
+  async function analyzeMenuWithAPI(sample) {
+    if (!hasValidApiKey()) {
+      return buildFallbackGraph(sample);
+    }
+
+    const menuPayload = sample.dishes.map(d => ({
+      id: d.id,
+      name: d.en,
+      native: d.native,
+      section: d.section,
+      taste: d.taste,
+      ingredients: d.ingredients
+    }));
+
+    const prompt = [
+      `You are a culinary historian and pairing sommelier analyzing a scanned restaurant menu: "${sample.name}" (${sample.meta}).`,
+      'Return ONLY valid JSON matching this exact schema:',
+      '{',
+      '  "funFacts": { "<dish_id>": "<1 concise sentence of non-taste historical, cultural, or linguistic trivia about this dish>" },',
+      '  "edges": [ { "from": "<dish_id>", "to": "<dish_id>", "weight": 0.85, "reason": "<short pairing reason>" } ]',
+      '}',
+      'Rules:',
+      '1. Include a funFact for EVERY dish id. Fun facts MUST NOT describe how the dish tastes—focus on history, etymology, cultural origin, or street-food lore.',
+      '2. For "edges", ONLY include pairs that are recommended together (weight between 0.25 and 1.0, where 1.0 = phenomenal pairing and 0.25 = mild pairing).',
+      '3. OMIT pairs that clash or are not recommended together (no edge = not recommended).',
+      '4. Do not include duplicate undirected edges.',
+      'Menu JSON:',
+      JSON.stringify(menuPayload)
+    ].join('\n');
+
+    const url = `${MENU_AI_CONFIG.endpoint}/${MENU_AI_CONFIG.model}:generateContent?key=${encodeURIComponent(API_KEY)}`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.4,
+          responseMimeType: 'application/json'
+        }
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('Gemini API HTTP ' + response.status);
+    }
+
+    const data = await response.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) throw new Error('Empty Gemini response');
+
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
+
+    const validIds = new Set(sample.dishes.map(d => d.id));
+    const fallback = buildFallbackGraph(sample);
+    const funFacts = { ...fallback.funFacts };
+
+    if (parsed.funFacts && typeof parsed.funFacts === 'object') {
+      Object.entries(parsed.funFacts).forEach(([id, fact]) => {
+        if (validIds.has(id) && typeof fact === 'string' && fact.trim()) {
+          funFacts[id] = fact.trim();
+        }
+      });
+    }
+
+    const edgesMap = {};
+    if (Array.isArray(parsed.edges)) {
+      parsed.edges.forEach(edge => {
+        if (!edge || !validIds.has(edge.from) || !validIds.has(edge.to) || edge.from === edge.to) return;
+        const w = Number(edge.weight);
+        if (!Number.isFinite(w) || w < 0.25) return;
+        const key = edgeKey(edge.from, edge.to);
+        edgesMap[key] = {
+          from: edge.from,
+          to: edge.to,
+          weight: Math.min(1, Math.max(0.25, Number(w.toFixed(2)))),
+          reason: (typeof edge.reason === 'string' && edge.reason.trim())
+            ? edge.reason.trim()
+            : 'Recommended pairing.'
+        };
+      });
+    }
+
+    return {
+      source: 'api',
+      status: 'ready',
+      nodes: sample.dishes.map(d => d.id),
+      edgesMap,
+      funFacts
+    };
+  }
+
+  /**
+   * Runs in parallel with the menu scan timer.
+   */
+  function startGraphAnalysis(sample) {
+    const liveKey = hasValidApiKey();
+    const fallback = buildFallbackGraph(sample);
+
+    // Seed with fallback immediately so UI is always responsive, mark loading if live key exists
+    graphBySample[sample.id] = {
+      ...fallback,
+      status: liveKey ? 'loading' : 'ready'
+    };
+
+    updateAiStatusUI();
+
+    if (!liveKey) {
+      el('reading-graph-dot').className = 'ai-dot';
+      el('reading-graph-text').textContent = 'Local pairing graph ready (add API_KEY in config.local.js for live AI).';
+      return;
+    }
+
+    el('reading-graph-dot').className = 'ai-dot ai-dot--loading';
+    el('reading-graph-text').textContent = 'Analyzing menu with Gemini API in parallel…';
+
+    analyzeMenuWithAPI(sample)
+      .then(graph => {
+        graphBySample[sample.id] = graph;
+        if (currentScreen === 'reading' && selectedSample.id === sample.id) {
+          el('reading-graph-dot').className = 'ai-dot ai-dot--live';
+          el('reading-graph-text').textContent = 'AI pairing graph & fun facts ready!';
+        }
+        updateAiStatusUI();
+        if (activeSample.id === sample.id) {
+          renderRoundTable();
+          if (dialog.open && currentDish) renderDish(currentDish);
+        }
+      })
+      .catch(err => {
+        console.warn('Gemini API failed, using local fallback graph:', err);
+        graphBySample[sample.id] = { ...fallback, source: 'fallback', status: 'ready' };
+        if (currentScreen === 'reading' && selectedSample.id === sample.id) {
+          el('reading-graph-dot').className = 'ai-dot';
+          el('reading-graph-text').textContent = 'API unavailable — using local pairing graph.';
+        }
+        updateAiStatusUI();
+        if (activeSample.id === sample.id) {
+          renderRoundTable();
+          if (dialog.open && currentDish) renderDish(currentDish);
+        }
+      });
+  }
+
+  function updateAiStatusUI() {
+    const live = hasValidApiKey();
+    const graph = graphBySample[activeSample.id];
+    const isLoading = graph && graph.status === 'loading';
+
+    // Menu table pill
+    const tableDot = el('table-ai-dot');
+    const tableText = el('table-ai-text');
+    if (isLoading) {
+      tableDot.className = 'ai-dot ai-dot--loading';
+      tableText.textContent = 'AI Graph: Analyzing…';
+    } else if (graph && graph.source === 'api') {
+      tableDot.className = 'ai-dot ai-dot--live';
+      tableText.textContent = 'AI Graph: Live (config.local.js)';
+    } else {
+      tableDot.className = 'ai-dot';
+      tableText.textContent = 'AI Graph: Local fallback';
+    }
+  }
+
+  function openConfigInfoDialog() {
+    const live = hasValidApiKey();
+    el('config-info-status').textContent = live
+      ? 'Status: Live Gemini API active. API_KEY was detected from config.local.js.'
+      : 'Status: Local fallback active. Add a valid API_KEY in config.local.js to enable live Gemini pairing graphs and custom fun facts.';
+    if (!configDialog.open) configDialog.showModal();
+  }
+
+  /* ===================================================================== */
+  /* PARTY-SIZE CAPPED HARMONY SCORING & SPRING LAYOUT                     */
+  /* ===================================================================== */
+  function getTableHarmonySummary(selectedDishes) {
+    const n = selectedDishes.length;
+    const needed = Math.max(0, partySize - n);
+
+    if (n === 0) {
+      return {
+        score: 0,
+        level: 'balanced',
+        verdict: partySize + (partySize === 1 ? ' diner needs food' : ' diners need food'),
+        needed
+      };
+    }
+
+    const graph = getActiveGraph();
+    let pairingScore = 82; // Single dish baseline before coverage scaling
+
+    if (n >= 2) {
+      let sum = 0;
+      let pairs = 0;
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const edge = graph.edgesMap[edgeKey(selectedDishes[i].id, selectedDishes[j].id)];
+          // No edge = not recommended together (0.18 contribution)
+          sum += edge ? edge.weight : 0.18;
+          pairs += 1;
+        }
+      }
+      pairingScore = Math.round((sum / pairs) * 100);
+    }
+
+    // Coverage cap: cannot be 100% perfect unless everyone in the party has something to eat
+    if (n < partySize) {
+      const coverageRatio = n / partySize;
+      const capped = Math.min(92, Math.round(pairingScore * (0.35 + 0.65 * coverageRatio)));
+      return {
+        score: capped,
+        level: capped >= 70 ? 'balanced' : 'clash',
+        verdict: needed + (needed === 1 ? ' diner still hungry' : ' diners still hungry'),
+        needed
+      };
+    }
+
+    const finalScore = Math.min(100, Math.max(15, pairingScore));
+    const level = finalScore >= 75 ? 'great' : finalScore <= 48 ? 'clash' : 'balanced';
+    const verdict = finalScore >= 90 ? 'Perfect table!' : finalScore >= 75 ? 'Great harmony' : finalScore <= 48 ? 'Sparse pairings' : 'Balanced spread';
+
+    return { score: finalScore, level, verdict, needed: 0 };
+  }
+
+  /**
+   * Spring-layout algorithm inside 330x330 SVG:
+   * - Higher-weight recommended pairs pull closer together (shorter edges).
+   * - Lower-weight pairs stay farther apart (longer edges).
+   * - Unrecommended pairs (no edge) repel each other.
+   * - Keeps all plates comfortably on the circular table and outside the center hub.
+   */
+  function computeTableLayout(selectedDishes, graph) {
+    const CX = 165, CY = 165;
+    const BASE_R = 114;
+    const MIN_R = 78;
+    const MAX_R = 128;
+    const n = selectedDishes.length;
+
+    const nodes = selectedDishes.map((dish, i) => {
+      const angle = (2 * Math.PI * i) / Math.max(1, n) - Math.PI / 2;
+      return {
+        dish,
+        x: CX + BASE_R * Math.cos(angle),
+        y: CY + BASE_R * Math.sin(angle),
+        vx: 0,
+        vy: 0
+      };
+    });
+
+    if (n <= 2) return nodes;
+
+    const iterations = 65;
+    for (let iter = 0; iter < iterations; iter++) {
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const a = nodes[i];
+          const b = nodes[j];
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let dist = Math.hypot(dx, dy) || 0.01;
+          const ux = dx / dist;
+          const uy = dy / dist;
+
+          const edge = graph.edgesMap[edgeKey(a.dish.id, b.dish.id)];
+
+          if (edge) {
+            // Higher weight => shorter target edge length
+            const targetDist = 86 + (1 - edge.weight) * 125;
+            const force = (dist - targetDist) * 0.065;
+            a.vx += ux * force;
+            a.vy += uy * force;
+            b.vx -= ux * force;
+            b.vy -= uy * force;
+          } else {
+            // No edge => gentle repulsion
+            const minRepel = 155;
+            if (dist < minRepel) {
+              const force = (minRepel - dist) * 0.05;
+              a.vx -= ux * force;
+              a.vy -= uy * force;
+              b.vx += ux * force;
+              b.vy += uy * force;
+            }
+          }
+
+          // Hard overlap prevention between plate discs
+          const minPlateGap = 62;
+          if (dist < minPlateGap) {
+            const pushOut = (minPlateGap - dist) * 0.25;
+            a.vx -= ux * pushOut;
+            a.vy -= uy * pushOut;
+            b.vx += ux * pushOut;
+            b.vy += uy * pushOut;
+          }
+        }
+      }
+
+      // Apply velocities & constrain to circular table ring
+      nodes.forEach(node => {
+        node.x += node.vx * 0.5;
+        node.y += node.vy * 0.5;
+        node.vx *= 0.6;
+        node.vy *= 0.6;
+
+        const dx = node.x - CX;
+        const dy = node.y - CY;
+        const r = Math.hypot(dx, dy) || 1;
+        // Soft pull toward table perimeter band
+        const clampedR = Math.max(MIN_R, Math.min(MAX_R, r));
+        node.x = CX + (dx / r) * clampedR;
+        node.y = CY + (dy / r) * clampedR;
+      });
+    }
+
+    return nodes;
+  }
+
+  function suggestNextDish() {
+    const selected = getTableDishes();
+    const selectedSet = new Set(selected.map(d => d.id));
+    const candidates = activeSample.dishes.filter(d => !selectedSet.has(d.id));
+    if (candidates.length === 0) return null;
+
+    const graph = getActiveGraph();
+
+    if (selected.length === 0) {
+      // Pick the highest-degree node in the graph
+      let bestStarter = candidates[0];
+      let bestDeg = -1;
+      candidates.forEach(c => {
+        let deg = 0;
+        Object.values(graph.edgesMap).forEach(e => {
+          if (e.from === c.id || e.to === c.id) deg += e.weight;
+        });
+        if (deg > bestDeg) { bestDeg = deg; bestStarter = c; }
+      });
+      return {
+        dish: bestStarter,
+        reason: 'Connects strongly with the most dishes on this menu.'
+      };
+    }
+
+    let best = null;
+    candidates.forEach(candidate => {
+      let sum = 0;
+      let topReason = '';
+      let topWeight = -1;
+
+      selected.forEach(existing => {
+        const edge = graph.edgesMap[edgeKey(existing.id, candidate.id)];
+        const w = edge ? edge.weight : 0;
+        sum += w;
+        if (edge && edge.weight > topWeight) {
+          topWeight = edge.weight;
+          topReason = edge.reason;
+        }
+      });
+
+      const avg = sum / selected.length;
+      if (!best || avg > best.avg) {
+        best = {
+          dish: candidate,
+          avg,
+          reason: topReason || 'Adds variety to your current table.'
+        };
+      }
+    });
+
+    return best;
+  }
+
+  /* ===================================================================== */
+  /* ROUND TABLE CONTROLLER & RENDERER                                     */
+  /* ===================================================================== */
+  function setTableExpanded(expanded) {
+    tableExpanded = expanded;
+    const panel = el('table-panel');
+    const toggle = el('table-panel-toggle');
+    const body = el('table-panel-body');
+    panel.dataset.expanded = String(expanded);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    body.hidden = !expanded;
+    updateFloatingTableBar();
+  }
+
+  function setPartySize(next) {
+    partySize = Math.max(1, Math.min(10, next));
+    el('party-count').textContent = String(partySize);
+    el('party-dec').disabled = partySize <= 1;
+    el('party-inc').disabled = partySize >= 10;
+    if (dinersPicked || currentScreen !== 'reading') syncAvatars();
+    renderRoundTable();
+  }
+
+  function toggleDishOnTable(dishId) {
+    const ids = getTableIds();
+    const idx = ids.indexOf(dishId);
+
+    if (idx > -1) {
+      ids.splice(idx, 1);
+      if (inspectedPlateId === dishId) inspectedPlateId = null;
+      if (hoveredPlateId === dishId) hoveredPlateId = null;
+      if (inspectedEdgeKey && inspectedEdgeKey.split('__').includes(dishId)) inspectedEdgeKey = null;
+    } else {
+      if (ids.length >= MAX_TABLE_DISHES) {
+        showToast('Your round table holds up to 10 dishes. Remove one to add another.');
+        return;
+      }
+      const wasEmpty = ids.length === 0;
+      ids.push(dishId);
+      if (wasEmpty) setTableExpanded(true);
+    }
+
+    currentSuggestion = null;
+    updateTableButtons();
+    renderRoundTable();
+    if (dialog.open && currentDish) renderDish(currentDish);
+  }
+
+  function updateEdgeHighlight() {
+    const groups = el('table-svg').querySelectorAll('.harmony-edge');
+    const activePlate = hoveredPlateId || inspectedPlateId;
+    groups.forEach(g => {
+      g.classList.remove('harmony-edge--active', 'harmony-edge--dim');
+      if (inspectedEdgeKey) {
+        if (g.dataset.edge === inspectedEdgeKey) g.classList.add('harmony-edge--active');
+        else g.classList.add('harmony-edge--dim');
+      } else if (activePlate) {
+        if (g.dataset.a === activePlate || g.dataset.b === activePlate) {
+          g.classList.add('harmony-edge--active');
+        } else {
+          g.classList.add('harmony-edge--dim');
+        }
+      }
+    });
+  }
+
+  function renderFunFactNote() {
+    const card = el('fun-fact-card');
+    const plateId = hoveredPlateId || inspectedPlateId;
+    if (!plateId || !activeSample.byId[plateId]) {
+      card.hidden = true;
+      return;
+    }
+    const dish = activeSample.byId[plateId];
+    const graph = getActiveGraph();
+    const fact = graph.funFacts[plateId] || dish.origin;
+    card.innerHTML =
+      '<span class="fun-fact-eyebrow">Fun fact · ' + esc(names(dish).primary) + '</span>' +
+      esc(fact);
+    card.hidden = false;
+  }
+
+  function renderTableInsight() {
+    const box = el('table-insight');
+    const dishes = getTableDishes();
+    const graph = getActiveGraph();
+
+    if (inspectedEdgeKey) {
+      const edge = graph.edgesMap[inspectedEdgeKey];
+      if (edge) {
+        const dishA = activeSample.byId[edge.from];
+        const dishB = activeSample.byId[edge.to];
+        const pct = Math.round(edge.weight * 100);
+        const level = edge.weight >= 0.72 ? 'great' : 'balanced';
+        const label = edge.weight >= 0.72 ? 'Strong pairing' : 'Mild pairing';
+        box.innerHTML =
+          '<div class="table-insight-head">' +
+            '<span class="table-insight-pair">' + esc(names(dishA).primary) + ' + ' + esc(names(dishB).primary) + '</span>' +
+            '<span class="table-pill table-pill--' + level + '">' + label + ' · ' + pct + '%</span>' +
+          '</div>' +
+          '<p>' + esc(edge.reason) + '</p>';
+        return;
+      }
+    }
+
+    if (inspectedPlateId && activeSample.byId[inspectedPlateId]) {
+      const dish = activeSample.byId[inspectedPlateId];
+      const n = names(dish);
+      box.innerHTML =
+        '<div class="table-insight-head">' +
+          '<span class="table-insight-pair">' + esc(n.primary) + '</span>' +
+          '<span class="t-sm muted">' + esc(activeSample.currency || '¥') + esc(dish.price) + '</span>' +
+        '</div>' +
+        '<p class="muted">' + esc(dish.taste) + '</p>' +
+        '<div class="table-plate-actions">' +
+          '<button class="btn-mini" type="button" data-plate-details="' + dish.id + '">Details</button>' +
+          '<button class="btn-mini" type="button" data-plate-remove="' + dish.id + '">Remove</button>' +
+        '</div>';
+      return;
+    }
+
+    const summary = getTableHarmonySummary(dishes);
+    if (dishes.length === 0) {
+      box.innerHTML = '<p class="muted">Tap <strong>+</strong> on any dish below to place it on your round table. Closer plates with solid green lines are stronger pairings.</p>';
+    } else if (summary.needed > 0) {
+      box.innerHTML = '<p class="muted"><strong>Party of ' + partySize + ':</strong> Add ' + summary.needed + ' more ' + (summary.needed === 1 ? 'dish' : 'dishes') + ' so everyone has something to eat and unlock 100% harmony.</p>';
+    } else {
+      box.innerHTML = '<p class="muted">Hover or tap a <strong>plate</strong> for a non-taste fun fact, or tap any <strong>line</strong> to inspect why two dishes pair well.</p>';
+    }
+  }
+
+  function renderSuggestionBanner() {
+    const box = el('table-suggestion');
+    if (!currentSuggestion) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    const d = currentSuggestion.dish;
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="suggest-banner">' +
+        '<div class="suggest-text">' +
+          '<span class="suggest-title">Try adding: ' + esc(names(d).primary) + '</span>' +
+          '<span class="suggest-reason">' + esc(currentSuggestion.reason) + '</span>' +
+        '</div>' +
+        '<button class="btn-mini btn-mini--accent" type="button" data-add-suggested="' + d.id + '">Add</button>' +
+      '</div>';
+  }
+
+  function updateFloatingTableBar() {
+    const bar = el('floating-table-bar');
+    const dishes = getTableDishes();
+    const shouldShow = currentScreen === 'menu' && dishes.length > 0 && (!tableExpanded || !tablePanelInView);
+    bar.hidden = !shouldShow;
+    if (!shouldShow) return;
+
+    const summary = getTableHarmonySummary(dishes);
+    el('floating-table-count').textContent =
+      dishes.length + ' / ' + partySize + (partySize === 1 ? ' diner' : ' diners') + ' · on table';
+    el('floating-table-score').textContent = summary.score + '% · ' + summary.verdict;
+  }
+
+  function renderRoundTable() {
+    const dishes = getTableDishes();
+    const graph = getActiveGraph();
+    const summary = getTableHarmonySummary(dishes);
+
+    // Header pills
+    el('table-count-pill').textContent = dishes.length + (dishes.length === 1 ? ' dish' : ' dishes');
+    const harmonyPill = el('table-harmony-pill');
+    if (dishes.length >= 1) {
+      harmonyPill.hidden = false;
+      harmonyPill.className = 'table-pill table-pill--' + summary.level;
+      harmonyPill.textContent = summary.score + '% harmony';
+    } else {
+      harmonyPill.hidden = true;
+    }
+
+    // Center hub
+    const hub = el('table-hub');
+    if (dishes.length === 0) {
+      hub.innerHTML =
+        '<span class="table-hub-score table-hub-score--balanced">0%</span>' +
+        '<span class="table-hub-label">Party of ' + partySize + '</span>';
+    } else {
+      hub.innerHTML =
+        '<span class="table-hub-score table-hub-score--' + summary.level + '">' + summary.score + '%</span>' +
+        '<span class="table-hub-label">' + esc(summary.verdict) + '</span>';
+    }
+
+    // Compute spring-layout coordinates
+    const coords = computeTableLayout(dishes, graph);
+
+    // Render ONLY recommended edges (no edge = not recommended together)
+    let svgHtml = '';
+    for (let i = 0; i < coords.length; i++) {
+      for (let j = i + 1; j < coords.length; j++) {
+        const a = coords[i];
+        const b = coords[j];
+        const key = edgeKey(a.dish.id, b.dish.id);
+        const edge = graph.edgesMap[key];
+        if (!edge) continue; // Not recommended together -> no edge
+
+        const strong = edge.weight >= 0.72;
+        const stroke = strong ? '#2E7D5B' : '#8B7D6B';
+        const width = strong ? (2.2 + edge.weight * 1.1).toFixed(1) : '1.8';
+        const dash = strong ? 'none' : '5 4';
+
+        svgHtml +=
+          '<g class="harmony-edge" data-edge="' + key + '" data-a="' + a.dish.id + '" data-b="' + b.dish.id + '">' +
+            '<line class="harmony-edge-line" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" ' +
+              'x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" ' +
+              'stroke="' + stroke + '" stroke-width="' + width + '" stroke-linecap="round" ' +
+              'stroke-dasharray="' + dash + '" stroke-opacity="0.88" />' +
+            '<line class="harmony-edge-hit" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" ' +
+              'x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" ' +
+              'stroke="transparent" stroke-width="16" />' +
+          '</g>';
+      }
+    }
+    el('table-svg').innerHTML = svgHtml;
+
+    // Render dish plates
+    el('table-plates').innerHTML = coords.map(({ dish, x, y }) => {
+      const leftPct = ((x / 330) * 100).toFixed(2);
+      const topPct = ((y / 330) * 100).toFixed(2);
+      const label = names(dish).primary;
+      const pressed = inspectedPlateId === dish.id;
+      return '<button class="table-plate" type="button" data-plate="' + dish.id + '" ' +
+        'aria-pressed="' + pressed + '" style="left:' + leftPct + '%;top:' + topPct + '%">' +
+        '<span class="table-plate-disc" aria-hidden="true">' + (dishPicture(dish) || esc(dish.native.charAt(0))) + '</span>' +
+        '<span class="table-plate-name">' + esc(label) + '</span>' +
+      '</button>';
+    }).join('');
+
+    updateAiStatusUI();
+    updateEdgeHighlight();
+    renderFunFactNote();
+    renderTableInsight();
+    renderSuggestionBanner();
+    updateFloatingTableBar();
+  }
+
+  // Update the + / ✓ buttons in place: re-rendering the menu would reset every carousel.
+  function updateTableButtons() {
+    el('menu-list').querySelectorAll('[data-toggle-table]').forEach(btn => {
+      const dish = activeSample.byId[btn.dataset.toggleTable];
+      const onTable = isOnTable(dish.id);
+      btn.setAttribute('aria-pressed', String(onTable));
+      btn.setAttribute('aria-label', (onTable ? 'Remove ' : 'Add ') + names(dish).primary + (onTable ? ' from table' : ' to table'));
+      btn.textContent = onTable ? '✓' : '+';
+    });
+  }
 
   function names(dish) {
     return lang === 'en'
@@ -1096,6 +2708,8 @@
     });
     currentScreen = name;
     window.scrollTo(0, 0);
+    document.querySelector('.app').scrollTop = 0; // wide screens scroll inside the phone outline
+    updateFloatingTableBar();
     if (focus) {
       const title = el(SCREENS[name]).querySelector('[data-screen-title]');
       if (title) title.focus({ preventScroll: true });
@@ -1145,28 +2759,34 @@
       0
     );
 
-    el('menu-list').innerHTML = sections.map(section => {
-      const dishes = activeSample.dishes.filter(d => d.section === section.id);
+    const rows = orderRows(activeSample.sections.map(section =>
+      activeSample.dishes.filter(d => d.section === section.id)));
+    el('menu-list').innerHTML = activeSample.sections.map((section, r) => {
+      if (!sections.includes(section)) return '';
       return '<section class="menu-section" aria-labelledby="sec-' + section.id + '">' +
         '<h2 class="section-title" id="sec-' + section.id + '">' + esc(section.label) + '</h2>' +
         '<ul class="dish-list">' +
-          dishes.map(dish => {
+          rows[r].map(dish => {
             const n = names(dish);
             return '<li>' +
-              '<button class="dish-row" type="button" data-dish="' + dish.id + '">' +
-                '<span class="thumb" aria-hidden="true">' + esc(dish.native.charAt(0)) + '</span>' +
-                '<span class="dish-text">' +
+              '<button class="dish-card" type="button" data-dish="' + dish.id + '">' +
+                '<span class="card-img" aria-hidden="true">' + dishPicture(dish) + '</span>' +
+                '<span class="card-price">' + esc(activeSample.currency || '¥') + esc(dish.price) + '</span>' +
+                '<span class="card-text">' +
                   '<span class="dish-name">' + esc(n.primary) + '</span>' +
                   '<span class="dish-sub">' + esc(n.secondary) + '</span>' +
                   '<span class="dish-taste">' + esc(dish.taste) + '</span>' +
                 '</span>' +
-                '<span class="dish-price">¥' + esc(dish.price) + '</span>' +
               '</button>' +
+              '<button class="dish-add" type="button" data-toggle-table="' + dish.id + '"></button>' +
             '</li>';
           }).join('') +
         '</ul>' +
       '</section>';
     }).join('');
+
+    updateTableButtons();
+    menuList.querySelectorAll('.dish-list').forEach(markCentred);
 
     el('filter-status').textContent = filter === 'all'
       ? 'Showing all ' + count + ' dishes.'
@@ -1182,6 +2802,7 @@
     updateLangButtons();
     renderChips();
     renderMenu();
+    renderRoundTable();
   }
 
   function renderDish(id, focusTitle = false) {
@@ -1190,12 +2811,20 @@
     currentDish = id;
     const n = names(dish);
 
-    el('dish-hero-char').textContent = dish.native.charAt(0);
-    el('dish-hero-char').setAttribute('aria-label', 'Photo placeholder for ' + dish.en);
+    const photo = PHOTOS[dish.id];
+    el('dish-hero-char').innerHTML = dishPicture(dish);
+    el('dish-hero-char').setAttribute('aria-label',
+      (photo ? 'Photo of ' : 'No photo found for ') + dish.en);
+    el('dish-credit').hidden = !photo;
+    el('dish-credit').innerHTML = photo
+      ? 'Photo: <a href="' + esc(safeUrl(photo.landing_url)) + '" target="_blank" rel="noopener">' + esc(photo.title) + '</a>' +
+        ' by ' + esc(photo.creator) + ', <a href="' + esc(safeUrl(photo.license_url)) + '" target="_blank" rel="noopener">' +
+        esc(photo.license) + '</a>'
+      : '';
     el('dish-title').textContent = n.primary;
     el('dish-sub').textContent = n.secondary;
 
-    let meta = '<span class="price">¥' + esc(dish.price) + '</span>';
+    let meta = '<span class="price">' + esc(activeSample.currency || '¥') + esc(dish.price) + '</span>';
     if (dish.heat) meta += '<span class="tag">' + esc(dish.heat) + '</span>';
     meta += dish.tags.map(tag => '<span class="tag">' + esc(tag) + '</span>').join('');
     el('dish-meta').innerHTML = meta;
@@ -1204,19 +2833,38 @@
     el('dish-desc').textContent = dish.desc;
     el('dish-origin').textContent = dish.origin;
 
-    el('dish-pairings').innerHTML = dish.pairings.map(pairingId => {
+    const graph = getActiveGraph();
+    const fact = graph.funFacts[id];
+    el('dish-fact-section').hidden = !fact;
+    el('dish-fun-fact').textContent = fact || '';
+
+    // Top graph-recommended pairings, else the menu's own
+    const graphEdges = Object.values(graph.edgesMap)
+      .filter(e => e.from === id || e.to === id)
+      .sort((a, b) => b.weight - a.weight)
+      .slice(0, 3);
+    const pairingIds = graphEdges.length ? graphEdges.map(e => (e.from === id ? e.to : e.from)) : dish.pairings;
+
+    el('dish-pairings').innerHTML = pairingIds.map(pairingId => {
       const pairing = activeSample.byId[pairingId];
       const pn = names(pairing);
       return '<button class="pairing" type="button" data-dish="' + pairing.id + '">' +
         '<span>' +
-          '<span class="pname">' + esc(pn.primary) + '</span>' +
+          '<span class="pname">' + esc(pn.primary) +
+            (isOnTable(pairing.id) ? ' <span class="pairing-badge">On table</span>' : '') + '</span>' +
           '<span class="psub">' + esc(pn.secondary) + '</span>' +
         '</span>' +
-        '<span class="pprice">¥' + esc(pairing.price) + '</span>' +
+        '<span class="pprice">' + esc(activeSample.currency || '¥') + esc(pairing.price) + '</span>' +
       '</button>';
     }).join('');
 
     el('dish-allergens').innerHTML = '<strong>Allergens:</strong> ' + esc(dish.allergens);
+
+    const sheetBtn = el('sheet-toggle-table');
+    const onTable = isOnTable(id);
+    sheetBtn.textContent = onTable ? 'On table ✓' : 'Add to table';
+    sheetBtn.className = onTable ? 'btn btn-secondary' : 'btn btn-primary';
+    sheetBtn.setAttribute('aria-pressed', String(onTable));
 
     document.querySelector('.sheet-body').scrollTop = 0;
     if (focusTitle) el('dish-title').focus({ preventScroll: true });
@@ -1232,8 +2880,16 @@
     activeSample = sample;
     lang = 'en';
     filter = 'all';
+    inspectedPlateId = null;
+    hoveredPlateId = null;
+    inspectedEdgeKey = null;
+    currentSuggestion = null;
+    setTableExpanded(getTableIds(sample.id).length > 0);
+    getActiveGraph(sample);
     renderMenuScreen();
     show('menu');
+    const firstRow = menuList.querySelector('.dish-list');
+    if (firstRow) syncRows(firstRow);
   }
 
   function selectSample(id) {
@@ -1252,15 +2908,117 @@
     }
   }
 
+  /* Loading bubbles: each one pops in, shoves its neighbours and bounces off them and the walls. */
+  const READ_MS = 1300;   // whole loading screen, any menu size (plus 200 ms on "Found all")
+  const BUBBLE_MS = 20;   // a new bubble this often
+  const POP_S = 0.25;     // time for a bubble to reach full size
+
+  function addBubble(list, w, h, colors) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 120 + Math.random() * 180;
+    list.push({
+      x: w * (0.1 + Math.random() * 0.8), y: h * (0.1 + Math.random() * 0.8),
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      full: 12 + Math.random() * 22, r: 0, grow: 0, age: 0,
+      color: colors[Math.floor(Math.random() * colors.length)]
+    });
+  }
+
+  // ponytail: checks every pair; fine for ~80 bubbles, use a grid for thousands
+  function stepBubbles(list, w, h, dt) {
+    list.forEach(b => {
+      b.age += dt;
+      const k = Math.min(1, b.age / POP_S) - 1;
+      const size = b.full * (1 + 2.7 * k * k * k + 1.7 * k * k); // ease-out with a small overshoot
+      b.grow = (size - b.r) / dt;
+      b.r = size;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+    });
+    for (let pass = 0; pass < 3; pass += 1) {
+      for (let i = 0; i < list.length; i += 1) {
+        for (let j = i + 1; j < list.length; j += 1) {
+          const a = list[i], b = list[j];
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const gap = Math.hypot(dx, dy) || 0.01;
+          const overlap = a.r + b.r - gap;
+          if (overlap <= 0) continue;
+          const nx = dx / gap, ny = dy / gap;
+          const ma = a.full * a.full, mb = b.full * b.full, sum = ma + mb;
+          a.x -= nx * overlap * mb / sum; a.y -= ny * overlap * mb / sum;
+          b.x += nx * overlap * ma / sum; b.y += ny * overlap * ma / sum;
+          if (pass) continue;
+          const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny - Math.max(0, a.grow) - Math.max(0, b.grow);
+          if (closing >= 0) continue;
+          const push = -1.9 * closing / sum; // 1 + 0.9 bounciness
+          a.vx -= nx * push * mb; a.vy -= ny * push * mb;
+          b.vx += nx * push * ma; b.vy += ny * push * ma;
+        }
+      }
+      list.forEach(b => {
+        if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); }
+        if (b.x > w - b.r) { b.x = w - b.r; b.vx = -Math.abs(b.vx); }
+        if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy); }
+        if (b.y > h - b.r) { b.y = h - b.r; b.vy = -Math.abs(b.vy); }
+      });
+    }
+    list.forEach(b => {
+      const fast = Math.hypot(b.vx, b.vy) / 420; // speed limit, so it stays bouncy rather than frantic
+      if (fast > 1) { b.vx /= fast; b.vy /= fast; }
+    });
+  }
+
+  function drawBubbles(ctx, list, w, h) {
+    ctx.clearRect(0, 0, w, h);
+    list.forEach(b => {
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, Math.max(0, b.r), 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function runBubbles(run) {
+    const canvas = el('bubbles');
+    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr; // also clears the last run
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // the progress bar is enough
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const css = getComputedStyle(document.documentElement);
+    const colors = ['--accent', '--accent-dark', '--tan', '--muted', '--ink'].map(v => css.getPropertyValue(v).trim());
+    const list = [];
+    const start = performance.now();
+    let last = start;
+    const frame = now => {
+      if (run !== scanRun || currentScreen !== 'reading') return;
+      const due = Math.min(READ_MS, now - start) / BUBBLE_MS;
+      while (list.length < due) addBubble(list, w, h, colors);
+      const dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      stepBubbles(list, w, h, dt);
+      drawBubbles(ctx, list, w, h);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
   function startScan() {
     cancelScanTimer();
     const run = ++scanRun;
     const sample = selectedSample;
 
     el('reading-source').textContent = sample.name + ' · ' + sample.meta;
-    el('reading-photo').src = sample.photo;
-    el('reading-photo').alt = 'Menu photo being read: ' + sample.photoAlt;
+    dinersPicked = false;
+    scanDone = null;
+    avatars = []; // a fresh, random party for every scan
+    document.querySelectorAll('.avatars').forEach(box => { box.textContent = ''; });
+    renderDinerButtons();
+    el('scan-pct').textContent = '0%';
     show('reading');
+    runBubbles(run);
+    startGraphAnalysis(sample); // pairing graph + fun facts build while the scan runs
 
     const total = sample.dishes.length;
     const bar = el('scan-progress');
@@ -1275,9 +3033,10 @@
       n += 1;
       bar.value = n;
       bar.textContent = n + ' of ' + total;
+      el('scan-pct').textContent = Math.round(n / total * 100) + '%';
       el('reading-status').textContent = n < total
         ? 'Reading dish ' + (n + 1) + ' of ' + total + '…'
-        : 'Found all ' + total + ' dishes.';
+        : 'Found all ' + total + ' dishes.' + (dinersPicked ? '' : ' Pick how many are eating.');
 
       if (n >= total) {
         cancelScanTimer();
@@ -1285,11 +3044,93 @@
           if (run !== scanRun) return;
           lastScanned = sample;
           renderRecent();
-          openScannedSample(sample);
-        }, 450);
+          scanDone = sample;
+          openWhenReady();
+        }, 200);
       }
-    }, 170);
+    }, READ_MS / total);
   }
+
+  // Diner avatars: one random shape per diner, kept in step with the party size.
+  let avatars = [];
+  const AVATAR_SIDES = [0, 3, 4, 5, 6]; // 0 = circle
+  function avatarSvg(a, delay) {
+    const pts = n => Array.from({ length: n }, (_, k) => { // flat top edge so the eyes sit inside
+      const t = (2 * Math.PI * k) / n - Math.PI / 2 + Math.PI / n;
+      const r = n === 3 ? 25 : 21;
+      return (24 + r * Math.cos(t)).toFixed(1) + ',' + (24 + r * Math.sin(t)).toFixed(1);
+    }).join(' ');
+    const body = a.sides ? '<polygon points="' + pts(a.sides) + '"' : '<circle cx="24" cy="24" r="21"';
+    const eye = x => '<circle cx="' + x + '" cy="21" r="5.5" fill="#fff"/><circle class="pupil" cx="' + x + '" cy="21" r="2.6" fill="#141414"/>';
+    return '<svg class="avatar" viewBox="0 0 48 48" style="--d:' + delay + 'ms">' +
+      body + ' fill="hsl(' + a.hue + ' 72% 58%)" stroke="rgba(0,0,0,.25)" stroke-width="1.5" stroke-linejoin="round"/>' +
+      eye(18) + eye(30) + '</svg>';
+  }
+  function syncAvatars() {
+    while (avatars.length < partySize) {
+      avatars.push({ sides: AVATAR_SIDES[Math.floor(Math.random() * AVATAR_SIDES.length)], hue: Math.floor(Math.random() * 360) });
+    }
+    avatars.length = partySize;
+    document.querySelectorAll('.avatars').forEach(box => {
+      while (box.children.length > avatars.length) box.lastElementChild.remove();
+      const from = box.children.length;
+      for (let i = from; i < avatars.length; i++) box.insertAdjacentHTML('beforeend', avatarSvg(avatars[i], (i - from) * 80));
+    });
+    lookAt();
+  }
+
+  // Eyes look at the pointer, or at whatever just scrolled (the centred card of a row, or down the list).
+  let lookTarget = null;
+  let lookFrame = 0;
+  function lookAt() {
+    document.querySelectorAll('.avatar').forEach(svg => {
+      const r = svg.getBoundingClientRect();
+      if (!r.width) return;
+      svg.querySelectorAll('.pupil').forEach(pupil => {
+        if (!lookTarget) return;
+        const dx = lookTarget.x - (r.left + r.width * pupil.getAttribute('cx') / 48);
+        const dy = lookTarget.y - (r.top + r.height * 21 / 48);
+        const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 60) * 2.6;
+        pupil.style.transform = 'translate(' + (dx / d * k).toFixed(2) + 'px,' + (dy / d * k).toFixed(2) + 'px)';
+      });
+    });
+  }
+  function lookSoon(target) {
+    lookTarget = target;
+    cancelAnimationFrame(lookFrame);
+    lookFrame = requestAnimationFrame(lookAt);
+  }
+  document.addEventListener('pointermove', event => lookSoon({ x: event.clientX, y: event.clientY }), { passive: true });
+  document.addEventListener('scroll', event => {
+    const row = event.target instanceof Element && event.target.closest('.dish-list');
+    if (row) {
+      const r = row.children[centred(row)].getBoundingClientRect();
+      lookSoon({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    } else {
+      lookSoon({ x: innerWidth / 2, y: innerHeight }); // page scroll: watch the list go by
+    }
+  }, { capture: true, passive: true });
+
+  // The menu opens once the scan has finished and the diner count is picked, in either order.
+  let dinersPicked = false;
+  let scanDone = null;
+  function openWhenReady() {
+    if (scanDone && dinersPicked && currentScreen === 'reading') openScannedSample(scanDone);
+  }
+  function renderDinerButtons() {
+    el('diner-btns').querySelectorAll('[data-diners]').forEach(btn => {
+      const n = Number(btn.dataset.diners);
+      btn.setAttribute('aria-pressed', String(dinersPicked && (n === 6 ? partySize >= 6 : partySize === n)));
+    });
+  }
+  el('diner-btns').addEventListener('click', event => {
+    const btn = event.target.closest('[data-diners]');
+    if (!btn) return;
+    dinersPicked = true;
+    setPartySize(Number(btn.dataset.diners)); // "More" starts at 6; the table's stepper goes to 10
+    renderDinerButtons();
+    setTimeout(openWhenReady, 700); // long enough to see the party pop in
+  });
 
   function cancelScan() {
     scanRun += 1;
@@ -1301,21 +3142,22 @@
     lang = next;
     updateLangButtons();
     renderMenu();
+    renderRoundTable();
     if (dialog.open && currentDish) renderDish(currentDish);
   }
 
   const notWired = () =>
-    window.alert("Upload isn't wired in this prototype. Pick a sample under the viewfinder and tap “Scan menu”.");
+    window.alert("Upload isn't wired in this prototype. Pick a sample menu and tap the scan button.");
 
   el('scan-btn').addEventListener('click', startScan);
   el('upload-btn').addEventListener('click', notWired);
+  el('menu-export').addEventListener('click', () => window.alert("Export isn't wired in this prototype."));
   el('upload-error').addEventListener('click', notWired);
   el('cancel-reading').addEventListener('click', cancelScan);
-  el('error-demo').addEventListener('click', () => show('error'));
+  el('error-demo').addEventListener('click', () => { cancelScan(); show('error'); });
   el('error-back').addEventListener('click', () => show('scan'));
   el('retake').addEventListener('click', startScan);
   el('back-to-scan').addEventListener('click', () => show('scan'));
-  el('rescan').addEventListener('click', () => show('scan'));
   el('recent').addEventListener('click', event => {
     if (event.target.closest('[data-open-menu]') && lastScanned) openScannedSample(lastScanned);
   });
@@ -1324,7 +3166,9 @@
 
   document.querySelector('.sample-bar').addEventListener('click', event => {
     const button = event.target.closest('[data-sample]');
-    if (button) selectSample(button.dataset.sample);
+    if (!button) return;
+    selectSample(button.dataset.sample);
+    if (currentScreen !== 'scan') cancelScan(); // the list stays visible beside the phone on every screen
   });
 
   el('chips').addEventListener('click', event => {
@@ -1336,13 +3180,233 @@
   });
 
   el('menu-list').addEventListener('click', event => {
+    const toggleBtn = event.target.closest('[data-toggle-table]');
+    if (toggleBtn) {
+      toggleDishOnTable(toggleBtn.dataset.toggleTable);
+      return;
+    }
     const row = event.target.closest('[data-dish]');
     if (row && !dialog.open) openDish(row.dataset.dish);
   });
 
+  // Carousel sync: when the row the user moved settles, every other row turns to the dish that
+  // pairs best with the centred one. Rows moved by this code never drive, so no feedback loop.
+  const menuList = el('menu-list');
+  let driver = null;
+  let settleTimer = null;
+  const stride = row => (row.children.length > 1 && row.children[1].offsetLeft - row.children[0].offsetLeft) || 1; // 1 while hidden
+  const centred = row => Math.min(row.children.length - 1, Math.round(row.scrollLeft / stride(row)));
+  const dishAt = (row, i) => activeSample.dishes.find(d => d.id === row.children[i].firstChild.dataset.dish);
+
+  // The centred card of each row shows the + button.
+  function markCentred(row) {
+    const i = centred(row);
+    [...row.children].forEach((li, k) => li.classList.toggle('is-centred', k === i));
+  }
+  let markTimer = null;
+
+  function syncRows(from) {
+    const dish = dishAt(from, centred(from));
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    menuList.querySelectorAll('.is-match').forEach(li => {
+      li.classList.remove('is-match');
+      li.firstChild.removeAttribute('aria-description');
+    });
+    menuList.querySelectorAll('.dish-list').forEach(row => {
+      if (row === from) return;
+      const here = centred(row);
+      let best = here, bestW = 0; // no partner in this row: stay put
+      [...row.children].forEach((li, i) => {
+        const w = pairWeight(dish, dishAt(row, i));
+        if (w > bestW || (w && w === bestW && Math.abs(i - here) < Math.abs(best - here))) [best, bestW] = [i, w];
+      });
+      if (bestW) { // star the dish that goes with the one being looked at
+        row.children[best].classList.add('is-match');
+        row.children[best].firstChild.setAttribute('aria-description', 'Goes with ' + names(dish).primary);
+      }
+      row.scrollTo({ left: best * stride(row), behavior });
+    });
+  }
+  ['pointerdown', 'wheel', 'touchstart', 'focusin'].forEach(type => menuList.addEventListener(type, event => {
+    driver = event.target.closest('.dish-list');
+  }, { passive: true }));
+  menuList.addEventListener('scroll', event => { // scroll doesn't bubble: listen in the capture phase
+    clearTimeout(markTimer);
+    markTimer = setTimeout(() => menuList.querySelectorAll('.dish-list').forEach(markCentred), 120);
+    if (event.target !== driver) return;
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => syncRows(driver), 120);
+  }, true);
+
   el('dish-pairings').addEventListener('click', event => {
     const pairing = event.target.closest('[data-dish]');
     if (pairing) renderDish(pairing.dataset.dish, true);
+  });
+
+  const mapDialog = el('map-dialog');
+  function openMap() {
+    const sample = currentScreen === 'menu' ? activeSample : selectedSample;
+    el('map-title').textContent = sample.name;
+    el('map-sub').textContent = sample.native + ' · ' + sample.meta;
+    mapDialog.querySelectorAll('[data-yelp]').forEach(link => { link.href = sample.yelp; });
+    mapDialog.showModal();
+    el('map-close').focus();
+  }
+  document.querySelectorAll('[data-open-map]').forEach(button => button.addEventListener('click', openMap));
+  el('map-close').addEventListener('click', () => mapDialog.close());
+  mapDialog.addEventListener('click', event => {
+    if (event.target === mapDialog) mapDialog.close();
+  });
+
+  /* Config Status Pills & Dialog */
+  el('table-ai-status').addEventListener('click', openConfigInfoDialog);
+  el('config-info-close').addEventListener('click', () => configDialog.close());
+  el('config-info-done').addEventListener('click', () => configDialog.close());
+  configDialog.addEventListener('click', event => {
+    if (event.target === configDialog) configDialog.close();
+  });
+
+  /* Party Size Stepper */
+  el('party-dec').addEventListener('click', () => setPartySize(partySize - 1));
+  el('party-inc').addEventListener('click', () => setPartySize(partySize + 1));
+
+  /* Round Table Panel Interactions */
+  el('table-panel-toggle').addEventListener('click', () => {
+    setTableExpanded(!tableExpanded);
+  });
+
+  el('table-svg').addEventListener('click', event => {
+    const edge = event.target.closest('.harmony-edge');
+    if (!edge) return;
+    event.stopPropagation();
+    inspectedEdgeKey = inspectedEdgeKey === edge.dataset.edge ? null : edge.dataset.edge;
+    inspectedPlateId = null;
+    updateEdgeHighlight();
+    renderFunFactNote();
+    renderTableInsight();
+  });
+
+  el('table-svg').addEventListener('mouseover', event => {
+    const edgeEl = event.target.closest('.harmony-edge');
+    if (!edgeEl || inspectedEdgeKey || inspectedPlateId) return;
+    el('table-svg').querySelectorAll('.harmony-edge').forEach(g => {
+      g.classList.toggle('harmony-edge--active', g === edgeEl);
+      g.classList.toggle('harmony-edge--dim', g !== edgeEl);
+    });
+    const edge = getActiveGraph().edgesMap[edgeEl.dataset.edge];
+    if (edge) {
+      const dishA = activeSample.byId[edge.from];
+      const dishB = activeSample.byId[edge.to];
+      const pct = Math.round(edge.weight * 100);
+      const level = edge.weight >= 0.72 ? 'great' : 'balanced';
+      const label = edge.weight >= 0.72 ? 'Strong pairing' : 'Mild pairing';
+      el('table-insight').innerHTML =
+        '<div class="table-insight-head">' +
+          '<span class="table-insight-pair">' + esc(names(dishA).primary) + ' + ' + esc(names(dishB).primary) + '</span>' +
+          '<span class="table-pill table-pill--' + level + '">' + label + ' · ' + pct + '%</span>' +
+        '</div>' +
+        '<p>' + esc(edge.reason) + '</p>';
+    }
+  });
+
+  el('table-svg').addEventListener('mouseout', event => {
+    if (!event.target.closest('.harmony-edge')) return;
+    if (!inspectedEdgeKey && !inspectedPlateId) {
+      updateEdgeHighlight();
+      renderTableInsight();
+    }
+  });
+
+  /* Plate Hover (Fun Fact Note) & Tap */
+  el('table-plates').addEventListener('mouseover', event => {
+    const plate = event.target.closest('[data-plate]');
+    if (!plate) return;
+    hoveredPlateId = plate.dataset.plate;
+    updateEdgeHighlight();
+    renderFunFactNote();
+  });
+
+  el('table-plates').addEventListener('mouseout', event => {
+    if (!event.target.closest('[data-plate]')) return;
+    hoveredPlateId = null;
+    updateEdgeHighlight();
+    renderFunFactNote();
+  });
+
+  el('table-plates').addEventListener('click', event => {
+    const plate = event.target.closest('[data-plate]');
+    if (!plate) return;
+    event.stopPropagation();
+    const id = plate.dataset.plate;
+    inspectedPlateId = inspectedPlateId === id ? null : id;
+    inspectedEdgeKey = null;
+    renderRoundTable();
+  });
+
+  el('table-stage').addEventListener('click', () => {
+    if (inspectedPlateId || inspectedEdgeKey) {
+      inspectedPlateId = null;
+      inspectedEdgeKey = null;
+      renderRoundTable();
+    }
+  });
+
+  el('table-insight').addEventListener('click', event => {
+    const detailsBtn = event.target.closest('[data-plate-details]');
+    if (detailsBtn) {
+      openDish(detailsBtn.dataset.plateDetails);
+      return;
+    }
+    const removeBtn = event.target.closest('[data-plate-remove]');
+    if (removeBtn) {
+      toggleDishOnTable(removeBtn.dataset.plateRemove);
+    }
+  });
+
+  el('table-suggest-btn').addEventListener('click', () => {
+    if (getTableIds().length >= MAX_TABLE_DISHES) {
+      showToast('Your round table is full (10 dishes max).');
+      return;
+    }
+    const suggestion = suggestNextDish();
+    if (!suggestion) {
+      showToast('Every dish on this menu is already on your table.');
+      return;
+    }
+    currentSuggestion = suggestion;
+    renderSuggestionBanner();
+  });
+
+  el('table-suggestion').addEventListener('click', event => {
+    const addBtn = event.target.closest('[data-add-suggested]');
+    if (addBtn) toggleDishOnTable(addBtn.dataset.addSuggested);
+  });
+
+  el('table-clear-btn').addEventListener('click', () => {
+    tableBySample[activeSample.id] = [];
+    inspectedPlateId = null;
+    hoveredPlateId = null;
+    inspectedEdgeKey = null;
+    currentSuggestion = null;
+    updateTableButtons();
+    renderRoundTable();
+  });
+
+  el('floating-jump-btn').addEventListener('click', () => {
+    setTableExpanded(true);
+    el('table-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      tablePanelInView = entries[0].isIntersecting;
+      updateFloatingTableBar();
+    }, { threshold: 0.15 });
+    observer.observe(el('table-panel'));
+  }
+
+  el('sheet-toggle-table').addEventListener('click', () => {
+    if (currentDish) toggleDishOnTable(currentDish);
   });
 
   el('dish-close').addEventListener('click', () => dialog.close());
@@ -1353,7 +3417,10 @@
 
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    if (dialog.open) {
+    if (configDialog.open) {
+      event.preventDefault();
+      configDialog.close();
+    } else if (dialog.open) {
       event.preventDefault();
       dialog.close();
     } else if (currentScreen === 'reading') {
@@ -1363,7 +3430,14 @@
 
   el('scan-photo').addEventListener('load', event => applyPalette(event.target));
 
+  { // check: A goes with D and B with C, so one row must flip to line both pairs up
+    const [A, B, C, D] = ['A', 'B', 'C', 'D'].map(id => ({ id, pairings: [] }));
+    A.pairings = ['D'];
+    B.pairings = ['C'];
+    console.assert(rowCost(orderRows([[A, B], [C, D]])) === 0, 'orderRows should uncross pairs');
+  }
   selectSample('cart');
+  setPartySize(2);
   renderMenuScreen();
   renderRecent();
   show('scan', false);
