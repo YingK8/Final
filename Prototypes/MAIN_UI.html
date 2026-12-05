@@ -3429,6 +3429,16 @@
   // ponytail: the swear words are a joke placeholder; swap in real tips before anyone outside the team sees it.
   const SWEAR = 'Swear word of the day';
   // [kicker, word, how to say it, what it means]
+  const MEME = 'Meme of the day';
+  const ZH_MEMES = [
+    [MEME, '飞起来', 'fēi qǐlái', '"Fly up!" Shouted when things are going great, like the food arriving.'],
+    [MEME, '奶龙', 'nǎilóng', '"Milk Dragon": a round yellow cartoon dragon on every second reaction sticker.'],
+    [MEME, '芜湖起飞', 'wúhū qǐfēi', '"Woohoo, take-off!" A streamer\'s battle cry, now for anything exciting.'],
+    [MEME, '永远的神', 'yǒngyuǎn de shén', '"Forever a god", typed as yyds. The GOAT. Use it on the best dish.'],
+    [MEME, '绝绝子', 'juéjuézi', '"Absolutely-absolutely": over-the-top praise. Peak Gen Z.'],
+    [MEME, '躺平', 'tǎngpíng', '"Lying flat": opting out of the grind. Also how you\'ll feel after this meal.'],
+    [MEME, '666', 'liù liù liù', '"Smooth", because 六 (liù) sounds like 溜 (slick). Spam it when someone orders well.'],
+  ];
   const TIPS = {
     cart: [
       ['Tip', '夜市', 'yèshì', 'Night markets run late. The stall with the longest queue is the one to join.'],
@@ -3437,6 +3447,7 @@
       ['Language', '好吃', 'hǎochī', '"Delicious". Say it to the cook and watch them grin.'],
       [SWEAR, '靠', 'kào', 'Literally "to lean on", used like "damn!". For when the chilli hits.'],
       [SWEAR, '笨蛋', 'bèndàn', '"Stupid egg", i.e. idiot. Save it for friends who order the mild one.'],
+      ...ZH_MEMES,
     ],
     tokyo: [
       ['Tip', 'お通し', 'otōshi', 'A small starter you didn\'t order. It\'s the izakaya\'s cover charge.'],
@@ -3445,12 +3456,19 @@
       ['Etiquette', 'チップ', 'chippu', 'Tipping isn\'t a thing in Japan. Leave money behind and someone may run after you to return it.'],
       [SWEAR, 'くそ', 'kuso', '"Crap!". For when your yakitori hits the floor.'],
       [SWEAR, 'ちくしょう', 'chikushō', '"Dammit!", literally "beast". For the last skewer someone else took.'],
+      [MEME, '草', 'kusa', '"Grass" = lol. ｗｗｗ looks like a lawn, so laughing became grass.'],
+      [MEME, 'ぴえん', 'pien', 'The sound of a tiny sob. For when the kitchen runs out of your dish.'],
+      [MEME, 'エモい', 'emoi', '"So emo": that warm, nostalgic feeling. Lantern-lit izakaya energy.'],
+      [MEME, 'それな', 'sore na', '"That\'s it!" / "so true". Agree with everything your friends say.'],
+      [MEME, 'やばい', 'yabai', '"Dangerous": means terrible or amazing, depending on your face.'],
+      [MEME, '知らんけど', 'shiran kedo', 'Kansai for "...but what do I know". Tack it on after any confident claim.'],
     ],
     lunch: [
       ['Fun fact', '左宗棠鸡', 'Zuǒ Zōngtáng jī', 'General Tso\'s chicken was invented in 1950s Taiwan by chef Peng Chang-kuei, not in Hunan.'],
       ['Fun fact', '幸运饼干', 'xìngyùn bǐnggān', 'Fortune cookies are American, most likely brought to California by Japanese immigrants.'],
       ['Language', '买单', 'mǎidān', '"The bill, please."'],
       [SWEAR, '他妈的', 'tā mā de', '"Damn it", literally "his mother\'s". Maybe not to the waiter.'],
+      ...ZH_MEMES,
     ],
   };
   function showTip(sample) {
