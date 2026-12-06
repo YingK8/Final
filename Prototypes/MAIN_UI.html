@@ -229,6 +229,12 @@
   .rail-add:hover:not(:disabled){border-style:solid;border-color:var(--ink)}
   .rail-add:disabled{opacity:.4;cursor:not-allowed}
   .avatar-btn[aria-pressed="true"]{transform:scale(1.08);box-shadow:0 0 0 2px var(--ink)}
+  /* A diner who set food preferences: a small dot on their avatar */
+  .avatar-btn{position:relative}
+  .avatar-btn.has-prefs::after{
+    content:"";position:absolute;right:1px;bottom:1px;width:11px;height:11px;border-radius:50%;
+    background:var(--ink);box-shadow:0 0 0 2px var(--paper-raised);
+  }
   .rail-table{
     display:flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;padding:0 14px;
     border:0;border-radius:999px;background:var(--paper-raised);color:var(--ink);font:700 14px/1 inherit;cursor:pointer;
@@ -384,6 +390,17 @@
   }
   li.is-match .dish-card{box-shadow:0 0 0 3px #F5B700}
   .dish-add[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  /* Someone at the table avoids this dish: their shapes and why, under the price, and a faded photo */
+  .card-avoid{
+    position:absolute;top:36px;left:8px;display:flex;align-items:center;gap:3px;
+    max-width:calc(100% - 50px);padding:2px 8px 2px 3px;border-radius:999px;
+    background:#C84B31;color:#fff;font-size:11px;font-weight:700;line-height:1.35;
+  }
+  .card-avoid:empty{display:none}
+  .card-avoid .diner-tag{flex:0 0 auto;width:15px;height:15px;padding:1px;border-radius:50%;background:#fff}
+  .card-avoid-tags{display:flex;flex:0 0 auto;gap:2px}
+  .card-avoid-text{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  li.is-avoided .card-img img{filter:saturate(.3) brightness(.7)}
   .thumb{
     display:grid;place-items:center;flex:0 0 auto;
     width:48px;height:48px;border-radius:var(--r);
@@ -470,6 +487,19 @@
   .psub{display:block;font-size:14px;color:var(--muted)}
   .pprice{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
   .allergens{padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+  /* Dish sheet: who at the table avoids this dish, or that it suits everyone */
+  .dish-avoid{
+    display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--r);
+    border:1px solid #C84B31;background:rgba(200,75,49,.1);font-size:14px;line-height:1.4;
+  }
+  .dish-avoid.is-ok{border-color:#2E7D5B;background:rgba(46,125,91,.1)}
+  .avoid-row{display:flex;align-items:center;gap:6px}
+  .dish-avoid .diner-tag{flex:0 0 auto;width:18px;height:18px}
+  /* Food preferences sheet */
+  .prefs-head{display:flex;align-items:center;gap:12px}
+  .prefs-avatar .avatar{display:block;width:52px;height:52px}
+  .prefs-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pref-chip{justify-content:center}
   .sheet-footer{
     flex:0 0 auto;
     padding:12px var(--s3) calc(12px + env(safe-area-inset-bottom));
@@ -558,6 +588,17 @@
     padding:10px 12px 14px;
     border-top:1px solid var(--line);
   }
+  /* What each diner avoids, under the party stepper; tap one to change it */
+  .table-prefs{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .table-prefs-title{margin-right:2px;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+  .table-pref{
+    display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:3px 9px 3px 4px;
+    border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);
+    font-size:12px;line-height:1.3;cursor:pointer;
+  }
+  .table-pref:hover{border-color:var(--ink)}
+  .table-pref .diner-tag{flex:0 0 auto;width:16px;height:16px}
+  .table-plate--avoid .table-plate-disc{border:2px dashed #C84B31}
   /* Party Size Stepper & Graph Mode Row */
   .table-controls-row{
     display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
@@ -1093,6 +1134,8 @@
             </button>
           </div>
 
+          <div class="table-prefs" id="table-prefs" role="group" aria-label="What each diner avoids"></div>
+
           <div class="table-stage-wrap">
             <div class="table-stage" id="table-stage">
               <div class="table-ring-outer" aria-hidden="true"></div>
@@ -1187,6 +1230,7 @@
         <h2 class="sheet-title" id="dish-title" tabindex="-1">Dish</h2>
         <p class="sheet-sub" id="dish-sub"></p>
         <div class="sheet-meta" id="dish-meta"></div>
+        <div class="dish-avoid" id="dish-avoid" hidden></div>
       </div>
       <section class="sheet-section">
         <h3>What's in it</h3>
@@ -1214,6 +1258,28 @@
     <footer class="sheet-footer">
       <button class="btn btn-primary" id="sheet-toggle-table" type="button">Add to table</button>
       <button class="btn btn-secondary" id="sheet-back" type="button">Back to menu</button>
+    </footer>
+  </article>
+</dialog>
+
+<!-- 5b · Food preferences: each diner taps what they avoid -->
+<dialog id="prefs-dialog" aria-labelledby="prefs-title">
+  <article class="sheet">
+    <div class="sheet-body">
+      <div class="prefs-head">
+        <span class="prefs-avatar" id="prefs-avatar" aria-hidden="true"></span>
+        <div>
+          <h2 class="sheet-title" id="prefs-title" tabindex="-1">Anything you avoid?</h2>
+          <p class="sheet-sub" id="prefs-sub">Tap all that apply</p>
+        </div>
+      </div>
+      <div class="prefs-grid" id="prefs-grid" role="group" aria-labelledby="prefs-title"></div>
+      <p class="t-sm muted" id="prefs-count" aria-live="polite"></p>
+      <p class="t-sm muted">Dishes that don't suit someone get flagged, and suggestions only include dishes the whole table can share.</p>
+    </div>
+    <footer class="sheet-footer">
+      <button class="btn btn-primary" id="prefs-done" type="button">Done</button>
+      <button class="btn btn-secondary" id="prefs-clear" type="button">Skip</button>
     </footer>
   </article>
 </dialog>
@@ -2177,6 +2243,77 @@
     }
     return graphBySample[sample.id];
   }
+
+  /* ===================================================================== */
+  /* FOOD PREFERENCES: each diner taps what they avoid                     */
+  /* ===================================================================== */
+  // What a dish has in it, read from its name, ingredients, tags, allergens and heat (the menus
+  // don't print any of this). Chef's-choice dishes could be any cut, so they count as everything.
+  const OFFAL_RE = /tongue|heart|liver|gullet|trachea|temple|spleen|intestine|rectum|tripe|brain|organ|caul|penis|testicles|birth canal|uterus|\bfeet\b/;
+  const dietCache = new Map();
+  function dishDiet(dish) {
+    if (dietCache.has(dish.id)) return dietCache.get(dish.id);
+    const text = [dish.en, dish.ingredients, (dish.tags || []).join(' '), dish.allergens].join(' ').toLowerCase();
+    const unsure = /chef's choice|organ tray/.test(text);
+    const diet = {
+      unsure,
+      pork: unsure || /\bpork\b|bacon/.test(text),
+      beef: unsure || /\bbeef\b|wagyu/.test(text),
+      seafood: /seafood|\bfish\b|shellfish|clam|oyster|crab|grouper|shrimp|prawn/.test(text),
+      offal: unsure || OFFAL_RE.test(text),
+      spicy: dish.heat === 'Hot' || dish.heat === 'Medium' || /chilli|chili|sichuan pepper/.test(text)
+    };
+    diet.landMeat = unsure || diet.pork || diet.beef || /chicken|frog|\bmeat\b/.test(text);
+    diet.meat = diet.landMeat || diet.seafood;
+    dietCache.set(dish.id, diet);
+    return diet;
+  }
+
+  // The quick taps. `flag` is what a dish's badge says when it breaks one (about the dish, so
+  // "Not vegetarian", never the bare preference); `has(diet)` finishes "this dish has …".
+  const PREFS = [
+    { id: 'veg', label: 'Vegetarian', flag: 'Not vegetarian', has: d => (d.landMeat && d.seafood ? 'meat and seafood' : d.seafood ? 'seafood' : 'meat'), avoids: d => d.meat },
+    { id: 'nospicy', label: 'No spicy', flag: 'Spicy', has: () => 'chilli', avoids: d => d.spicy },
+    { id: 'nopork', label: 'No pork', flag: 'Has pork', has: () => 'pork', avoids: d => d.pork },
+    { id: 'nobeef', label: 'No beef', flag: 'Has beef', has: () => 'beef', avoids: d => d.beef },
+    { id: 'noseafood', label: 'No seafood', flag: 'Seafood', has: () => 'seafood', avoids: d => d.seafood },
+    { id: 'nooffal', label: 'No offal', flag: 'Offal', has: () => 'offal', avoids: d => d.offal }
+  ];
+  const PREF_BY_ID = Object.fromEntries(PREFS.map(p => [p.id, p]));
+
+  const prefsOf = diner => (avatars[diner] && avatars[diner].prefs) || [];
+  const anyPrefs = () => avatars.slice(0, partySize).some(a => a.prefs && a.prefs.length);
+  // The preferences of one diner that this dish breaks
+  const brokenPrefs = (dish, diner) => prefsOf(diner).map(id => PREF_BY_ID[id]).filter(p => p && p.avoids(dishDiet(dish)));
+  // Everyone at the table who can't have this dish, and which of their preferences it breaks
+  function dishConflicts(dish) {
+    const out = [];
+    for (let i = 0; i < partySize; i++) {
+      const prefs = brokenPrefs(dish, i);
+      if (prefs.length) out.push({ diner: i, prefs });
+    }
+    return out;
+  }
+  const suitsEveryone = dish => dishConflicts(dish).length === 0;
+  // Why a dish is flagged, for one diner: "has pork", "may have pork" for chef's choice
+  const avoidReason = (dish, prefs) =>
+    (dishDiet(dish).unsure ? 'may have ' : 'has ') + [...new Set(prefs.map(p => p.has(dishDiet(dish))))].join(', ');
+  // Diners who can't eat anything on the table yet (only once there is something on it)
+  function dinersWithNothing(tableDishes) {
+    if (!tableDishes.length) return [];
+    return Array.from({ length: partySize }, (_, i) => i)
+      .filter(i => tableDishes.every(d => brokenPrefs(d, i).length));
+  }
+
+  { // check: the flags read the menus the way a diner would
+    const d = (en, ingredients, extra = {}) => dishDiet({ id: 'check-' + en, en, ingredients, tags: [], allergens: '', ...extra });
+    console.assert(!d('Fried rice', 'Rice, egg, spring onion, soy').meat, 'Egg fried rice should be vegetarian');
+    console.assert(d('Frog congee', 'Rice porridge, frog').meat, 'Frog should count as meat');
+    console.assert(d('Salt baked chicken feet', 'Chicken feet, salt').offal, 'Chicken feet should count as offal');
+    console.assert(d('Mala rice noodles', 'Rice noodles, chilli oil', { heat: 'Hot' }).spicy, 'Mala should be spicy');
+    console.assert(!d('Stir-fried wagyu udon', 'Udon, wagyu beef, black pepper').spicy, 'Black pepper is not chilli');
+    console.assert(d("Chef's set", 'Five cuts chosen by the chef', { tags: ["Chef's choice"] }).pork, "Chef's choice could be pork");
+  }
   /* ===================================================================== */
   /* RECOMMENDATION GRAPH ENGINE: GEMINI API + SMART FALLBACK              */
   /* ===================================================================== */
@@ -2631,8 +2768,33 @@
   function suggestNextDish() {
     const selected = getTableDishes();
     const selectedSet = new Set(selected.map(d => d.id));
-    const candidates = activeSample.dishes.filter(d => !selectedSet.has(d.id));
+    let candidates = activeSample.dishes.filter(d => !selectedSet.has(d.id));
     if (candidates.length === 0) return null;
+
+    // Preferences first: only dishes everyone can eat. If none are left, feed whoever has nothing
+    // on the table yet, then the most people; the pairing graph ranks whatever is left.
+    let prefsNote = '';
+    if (anyPrefs()) {
+      const fits = candidates.filter(suitsEveryone);
+      if (fits.length) {
+        const labels = [...new Set(avatars.slice(0, partySize).flatMap(a => a.prefs || []))].map(id => PREF_BY_ID[id].label);
+        candidates = fits;
+        prefsNote = 'Works for everyone (' + labels.join(', ') + ').';
+      } else {
+        const hungry = dinersWithNothing(selected);
+        const forHungry = candidates.filter(d => hungry.every(i => !brokenPrefs(d, i).length));
+        if (forHungry.length) candidates = forHungry;
+        const fewest = Math.min(...candidates.map(d => dishConflicts(d).length));
+        if (fewest === partySize) {
+          return { dish: null, reason: 'Nothing left on this menu suits anyone\'s preferences. Tap a diner under Avoids to change theirs.' };
+        }
+        candidates = candidates.filter(d => dishConflicts(d).length === fewest);
+        prefsNote = 'Nothing left suits everyone; this works for ' + (partySize - fewest) + ' of ' + partySize + '.';
+      }
+    }
+    const withNote = suggestion => suggestion && prefsNote
+      ? { ...suggestion, reason: suggestion.reason + ' ' + prefsNote }
+      : suggestion;
 
     const graph = getActiveGraph();
 
@@ -2647,10 +2809,10 @@
         });
         if (deg > bestDeg) { bestDeg = deg; bestStarter = c; }
       });
-      return {
+      return withNote({
         dish: bestStarter,
         reason: 'Connects strongly with the most dishes on this menu.'
-      };
+      });
     }
 
     let best = null;
@@ -2679,7 +2841,7 @@
       }
     });
 
-    return best;
+    return withNote(best);
   }
 
   /* ===================================================================== */
@@ -2744,12 +2906,26 @@
         ids.push(dishId);
       }
       list.push(selectedDiner);
+      warnIfAvoided(activeSample.byId[dishId]);
     }
 
     currentSuggestion = null;
     updateTableButtons();
     renderRoundTable();
     if (dialog.open && currentDish) renderDish(currentDish);
+  }
+
+  // Adding a dish someone avoids is allowed (they may know better), but say so
+  function warnIfAvoided(dish) {
+    const mine = brokenPrefs(dish, selectedDiner);
+    if (mine.length) {
+      showToast('Heads up: this ' + avoidReason(dish, mine) + ', and you marked ' + mine.map(p => p.label).join(', ') + '.');
+      return;
+    }
+    const others = dishConflicts(dish);
+    if (others.length) {
+      showToast('Heads up: not for ' + others.map(c => 'Diner ' + (c.diner + 1) + ' (' + c.prefs.map(p => p.label).join(', ') + ')').join(', ') + '.');
+    }
   }
 
   function updateEdgeHighlight() {
@@ -2818,6 +2994,9 @@
           priceSpan('t-sm muted', dish.price) +
         '</div>' +
         '<p class="muted">' + esc(dish.taste) + '</p>' +
+        dishConflicts(dish).map(c =>
+          '<p class="avoid-row">' + dinerTag(c.diner) + '<span>Not for Diner ' + (c.diner + 1) + ': ' + esc(avoidReason(dish, c.prefs)) + '</span></p>'
+        ).join('') +
         '<div class="table-plate-actions">' +
           '<button class="btn-mini" type="button" data-plate-details="' + dish.id + '">Details</button>' +
           '<button class="btn-mini" type="button" data-plate-remove="' + dish.id + '">Remove</button>' +
@@ -2826,8 +3005,17 @@
     }
 
     const summary = getTableHarmonySummary(dishes);
-    if (dishes.length === 0) {
+    const hungry = dinersWithNothing(dishes);
+    const flagged = dishes.filter(d => !suitsEveryone(d)).length;
+    if (hungry.length) {
+      box.innerHTML = '<p class="avoid-row">' + hungry.map(dinerTag).join('') + '<span>' +
+        (hungry.length === 1 ? 'Diner ' + (hungry[0] + 1) + ' has' : hungry.length + ' diners have') +
+        ' nothing they can eat yet. Tap <strong>Suggest next</strong> for a dish that works for everyone.</span></p>';
+    } else if (dishes.length === 0) {
       box.innerHTML = '<p class="muted">Tap <strong>+</strong> on any dish below to place it on your round table. Closer plates with solid green lines are stronger pairings.</p>';
+    } else if (flagged) {
+      box.innerHTML = '<p class="muted"><strong>' + flagged + (flagged === 1 ? ' dish doesn\'t' : ' dishes don\'t') +
+        ' suit everyone.</strong> Tap a plate with a dashed red rim to see who it\'s not for.</p>';
     } else if (summary.needed > 0) {
       box.innerHTML = '<p class="muted"><strong>Party of ' + partySize + ':</strong> Add ' + summary.needed + ' more ' + (summary.needed === 1 ? 'dish' : 'dishes') + ' so everyone has something to eat and unlock 100% harmony.</p>';
     } else {
@@ -2941,13 +3129,16 @@
       const topPct = ((y / 330) * 100).toFixed(2);
       const label = names(dish).primary;
       const pressed = inspectedPlateId === dish.id;
-      return '<button class="table-plate" type="button" data-plate="' + dish.id + '" ' +
+      const avoided = !suitsEveryone(dish);
+      return '<button class="table-plate' + (avoided ? ' table-plate--avoid' : '') + '" type="button" data-plate="' + dish.id + '" ' +
         'aria-pressed="' + pressed + '" style="left:' + leftPct + '%;top:' + topPct + '%">' +
         '<span class="table-plate-disc" aria-hidden="true">' + (dishPicture(dish) || esc(dish.native.charAt(0))) + '</span>' +
         '<span class="table-plate-name">' + esc(label) + '</span>' +
+        (avoided ? '<span class="sr-only">, not for everyone</span>' : '') +
       '</button>';
     }).join('');
 
+    renderTablePrefs();
     updateAiStatusUI();
     updateEdgeHighlight();
     renderFunFactNote();
@@ -3199,6 +3390,29 @@
       btn.parentElement.querySelector('.card-tags').innerHTML =
         dinersOf(dish.id).filter(d => avatars[d]).map(dinerTag).join('');
     });
+    updateAvoidMarks();
+  }
+
+  // Flag the dishes someone at the table avoids: their shapes and the preference, under the price
+  function updateAvoidMarks() {
+    el('menu-list').querySelectorAll('.dish-card[data-dish]').forEach(card => {
+      const dish = activeSample.byId[card.dataset.dish];
+      const conflicts = dishConflicts(dish);
+      card.parentElement.classList.toggle('is-avoided', conflicts.length > 0);
+      const labels = [...new Set(conflicts.flatMap(c => c.prefs.map(p => p.flag)))];
+      card.querySelector('.card-avoid').innerHTML = conflicts.length
+        ? '<span class="card-avoid-tags" aria-hidden="true">' + conflicts.map(c => dinerTag(c.diner)).join('') + '</span>' +
+          '<span class="card-avoid-text"><span class="sr-only">Not for ' +
+            conflicts.map(c => 'diner ' + (c.diner + 1)).join(', ') + ': </span>' + esc(labels.join(', ')) + '</span>'
+        : '';
+    });
+    el('menu-avatars').querySelectorAll('[data-diner]').forEach(btn => {
+      const prefs = prefsOf(Number(btn.dataset.diner));
+      btn.classList.toggle('has-prefs', prefs.length > 0);
+      btn.title = prefs.length
+        ? 'Avoids: ' + prefs.map(id => PREF_BY_ID[id].label).join(', ') + '. Tap again to change.'
+        : 'Tap again to set food preferences';
+    });
   }
 
   function names(dish) {
@@ -3276,6 +3490,7 @@
               '<button class="dish-card" type="button" data-dish="' + dish.id + '">' +
                 '<span class="card-img" aria-hidden="true">' + dishPicture(dish) + '</span>' +
                 priceSpan('card-price', dish.price) +
+                '<span class="card-avoid"></span>' +
                 '<span class="card-tags" aria-hidden="true"></span>' +
                 '<span class="card-text">' +
                   '<span class="dish-name">' + esc(n.primary) + '</span>' +
@@ -3335,6 +3550,19 @@
     if (dish.heat) meta += '<span class="tag">' + esc(dish.heat) + '</span>';
     meta += dish.tags.map(tag => '<span class="tag">' + esc(tag) + '</span>').join('');
     el('dish-meta').innerHTML = meta;
+
+    // Who at the table can't have it, or a quiet yes once anyone has set preferences
+    const conflicts = dishConflicts(dish);
+    const avoidBox = el('dish-avoid');
+    avoidBox.hidden = !conflicts.length && !anyPrefs();
+    avoidBox.classList.toggle('is-ok', !conflicts.length);
+    avoidBox.innerHTML = conflicts.length
+      ? conflicts.map(c =>
+          '<span class="avoid-row">' + dinerTag(c.diner) +
+            '<span><strong>Not for Diner ' + (c.diner + 1) + '</strong> (' + esc(c.prefs.map(p => p.label).join(', ')) + '): ' +
+            esc(avoidReason(dish, c.prefs)) + '</span></span>'
+        ).join('')
+      : '<span class="avoid-row">✓ Suits everyone at the table</span>';
 
     el('dish-ingredients').textContent = dish.ingredients;
     el('dish-desc').textContent = dish.desc;
@@ -3631,7 +3859,10 @@
           if (run !== scanRun) return;
           lastScanned = sample;
           renderRecent();
-          if (currentScreen === 'reading') openScannedSample(sample);
+          if (currentScreen === 'reading') {
+            openScannedSample(sample);
+            openPrefs(0); // the first diner's quick check-in; the others get theirs when they join
+          }
         }, 200);
       }
     }, READ_MS / total);
@@ -3679,10 +3910,81 @@
       btn.setAttribute('aria-pressed', String(Number(btn.dataset.diner) === selectedDiner));
     });
   }
+
+  // Food preferences sheet: one diner at a time, opened when they join or tap their own avatar
+  const prefsDialog = el('prefs-dialog');
+  let prefsDiner = 0;
+  function openPrefs(diner) {
+    if (!avatars[diner]) return;
+    prefsDiner = diner;
+    el('prefs-avatar').innerHTML = avatarSvg(avatars[diner], 0);
+    renderPrefs();
+    if (!prefsDialog.open) prefsDialog.showModal();
+    el('prefs-title').focus({ preventScroll: true });
+  }
+  function renderPrefs() {
+    const mine = prefsOf(prefsDiner);
+    el('prefs-sub').textContent = 'Diner ' + (prefsDiner + 1) + ' · tap all that apply';
+    el('prefs-grid').innerHTML = PREFS.map(p =>
+      '<button class="chip pref-chip" type="button" data-pref="' + p.id + '" aria-pressed="' + mine.includes(p.id) + '">' +
+        esc(p.label) +
+      '</button>'
+    ).join('');
+    const ok = activeSample.dishes.filter(d => !brokenPrefs(d, prefsDiner).length).length;
+    el('prefs-count').textContent = mine.length
+      ? ok + ' of ' + activeSample.dishes.length + ' dishes on this menu work for you.'
+      : 'Everything on this menu works for you so far.';
+    el('prefs-clear').textContent = mine.length ? 'Clear' : 'Skip';
+  }
+  function prefsChanged() {
+    currentSuggestion = null; // a suggestion made for the old preferences may not suit now
+    updateTableButtons();
+    renderRoundTable();
+    if (dialog.open && currentDish) renderDish(currentDish);
+  }
+  el('prefs-grid').addEventListener('click', event => {
+    const btn = event.target.closest('[data-pref]');
+    if (!btn || !avatars[prefsDiner]) return;
+    const list = avatars[prefsDiner].prefs;
+    const at = list.indexOf(btn.dataset.pref);
+    if (at < 0) list.push(btn.dataset.pref);
+    else list.splice(at, 1);
+    renderPrefs();
+    prefsChanged();
+  });
+  el('prefs-done').addEventListener('click', () => prefsDialog.close());
+  el('prefs-clear').addEventListener('click', () => {
+    if (avatars[prefsDiner] && avatars[prefsDiner].prefs.length) {
+      avatars[prefsDiner].prefs.length = 0;
+      renderPrefs();
+      prefsChanged();
+    } else {
+      prefsDialog.close(); // Skip
+    }
+  });
+  prefsDialog.addEventListener('click', event => {
+    if (event.target === prefsDialog) prefsDialog.close();
+  });
+
+  // In the table panel: what each diner avoids, at a glance; tap one to change it
+  function renderTablePrefs() {
+    el('table-prefs').innerHTML = '<span class="table-prefs-title">Avoids</span>' +
+      avatars.slice(0, partySize).map((a, i) => {
+        const labels = (a.prefs || []).map(id => PREF_BY_ID[id].label);
+        return '<button class="table-pref" type="button" data-edit-prefs="' + i + '" ' +
+          'aria-label="Diner ' + (i + 1) + ' avoids ' + esc(labels.length ? labels.join(', ') : 'nothing') + '. Change">' +
+          dinerTag(i) + '<span>' + esc(labels.length ? labels.join(', ') : 'Nothing') + '</span>' +
+        '</button>';
+      }).join('');
+  }
+  el('table-prefs').addEventListener('click', event => {
+    const btn = event.target.closest('[data-edit-prefs]');
+    if (btn) openPrefs(Number(btn.dataset.editPrefs));
+  });
   function syncAvatars() {
     while (avatars.length < partySize) {
       const { sides, hue } = newAvatar(avatars);
-      avatars.push({ sides, hue });
+      avatars.push({ sides, hue, prefs: [] }); // prefs: ids from PREFS this diner avoids
     }
     avatars.length = partySize;
     document.querySelectorAll('.avatars').forEach(box => {
@@ -3756,6 +4058,7 @@
     renderDinerPicker();
     updateTableButtons();
     el('menu-avatars').scrollTo({ top: el('menu-avatars').scrollHeight, behavior: 'smooth' }); // show the newcomer
+    openPrefs(selectedDiner); // the newcomer taps what they avoid
   });
 
   function cancelScan() {
@@ -4023,6 +4326,10 @@
       showToast('Every dish on this menu is already on your table.');
       return;
     }
+    if (!suggestion.dish) { // preferences rule out everything left
+      showToast(suggestion.reason);
+      return;
+    }
     currentSuggestion = suggestion;
     renderSuggestionBanner();
   });
@@ -4075,6 +4382,7 @@
   el('menu-avatars').addEventListener('click', event => {
     const btn = event.target.closest('[data-diner]');
     if (!btn) return;
+    if (Number(btn.dataset.diner) === selectedDiner) return openPrefs(selectedDiner); // your own avatar again
     selectedDiner = Number(btn.dataset.diner);
     renderDinerPicker();
     updateTableButtons();
