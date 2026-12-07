@@ -787,7 +787,7 @@
   .table-actions .btn-mini{flex:1}
 
   .suggest-banner{
-    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    display:grid;gap:10px;
     padding:9px 11px;border-radius:var(--r);
     background:var(--paper);border:1px solid var(--harmony-great);
     font-size:13px;
@@ -795,6 +795,9 @@
   .suggest-text{min-width:0}
   .suggest-title{display:block;font-weight:700;color:var(--ink)}
   .suggest-reason{display:block;font-size:12px;color:var(--muted)}
+  .suggest-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+  .suggest-actions .btn-mini{min-height:44px}
+  #suggest-dismiss{margin-right:auto}
   .toast{
     position:fixed;left:50%;top:16px;transform:translateX(-50%);
     z-index:50;max-width:440px;width:calc(100% - 32px);
@@ -1156,7 +1159,17 @@
             <span class="legend-item"><span class="legend-swatch legend-swatch--none"></span>No line = not paired</span>
           </div>
 
-          <div id="table-suggestion" hidden></div>
+          <div id="table-suggestion" class="suggest-banner" hidden>
+            <div class="suggest-text" aria-live="polite" aria-atomic="true">
+              <span class="suggest-title" id="suggest-title" tabindex="-1"></span>
+              <span class="suggest-reason" id="suggest-reason"></span>
+            </div>
+            <div class="suggest-actions">
+              <button class="btn-mini" id="suggest-dismiss" type="button" aria-label="Dismiss suggestion">Dismiss</button>
+              <button class="btn-mini" id="suggest-another" type="button">Try another</button>
+              <button class="btn-mini btn-mini--accent" id="suggest-add" type="button">Add</button>
+            </div>
+          </div>
 
           <div class="table-actions">
             <button class="btn-mini btn-mini--accent btn-order-native" id="table-order-btn" type="button" disabled>
@@ -1165,7 +1178,7 @@
               </svg>
               <span id="table-order-btn-label">Order in 中文</span>
             </button>
-            <button class="btn-mini" id="table-suggest-btn" type="button">Suggest next</button>
+            <button class="btn-mini" id="table-suggest-btn" type="button" aria-controls="table-suggestion">Suggest next</button>
             <button class="btn-mini" id="table-clear-btn" type="button">Clear</button>
           </div>
 
@@ -2216,7 +2229,8 @@
   let inspectedPlateId = null;
   let hoveredPlateId = null;
   let inspectedEdgeKey = null;
-  let currentSuggestion = null;
+  let suggestions = null;
+  let suggestionIndex = 0;
 
   function edgeKey(idA, idB) {
     return idA < idB ? idA + '__' + idB : idB + '__' + idA;
@@ -2765,11 +2779,14 @@
     return nodes;
   }
 
-  function suggestNextDish() {
+  function getDishSuggestions() {
     const selected = getTableDishes();
+    if (selected.length >= MAX_TABLE_DISHES) {
+      return { choices: [], reason: 'Your table is full. Remove a dish to get another suggestion.' };
+    }
     const selectedSet = new Set(selected.map(d => d.id));
     let candidates = activeSample.dishes.filter(d => !selectedSet.has(d.id));
-    if (candidates.length === 0) return null;
+    if (candidates.length === 0) return { choices: [], reason: 'Every dish on this menu is already on your table.' };
 
     // Preferences first: only dishes everyone can eat. If none are left, feed whoever has nothing
     // on the table yet, then the most people; the pairing graph ranks whatever is left.
@@ -2786,62 +2803,27 @@
         if (forHungry.length) candidates = forHungry;
         const fewest = Math.min(...candidates.map(d => dishConflicts(d).length));
         if (fewest === partySize) {
-          return { dish: null, reason: 'Nothing left on this menu suits anyone\'s preferences. Tap a diner under Avoids to change theirs.' };
+          return { choices: [], reason: 'Nothing left on this menu suits anyone\'s preferences. Tap a diner under Avoids to change theirs.' };
         }
         candidates = candidates.filter(d => dishConflicts(d).length === fewest);
         prefsNote = 'Nothing left suits everyone; this works for ' + (partySize - fewest) + ' of ' + partySize + '.';
       }
     }
-    const withNote = suggestion => suggestion && prefsNote
-      ? { ...suggestion, reason: suggestion.reason + ' ' + prefsNote }
-      : suggestion;
-
     const graph = getActiveGraph();
-
-    if (selected.length === 0) {
-      // Pick the highest-degree node in the graph
-      let bestStarter = candidates[0];
-      let bestDeg = -1;
-      candidates.forEach(c => {
-        let deg = 0;
-        Object.values(graph.edgesMap).forEach(e => {
-          if (e.from === c.id || e.to === c.id) deg += e.weight;
-        });
-        if (deg > bestDeg) { bestDeg = deg; bestStarter = c; }
-      });
-      return withNote({
-        dish: bestStarter,
-        reason: 'Connects strongly with the most dishes on this menu.'
-      });
-    }
-
-    let best = null;
-    candidates.forEach(candidate => {
-      let sum = 0;
-      let topReason = '';
-      let topWeight = -1;
-
-      selected.forEach(existing => {
-        const edge = graph.edgesMap[edgeKey(existing.id, candidate.id)];
-        const w = edge ? edge.weight : 0;
-        sum += w;
-        if (edge && edge.weight > topWeight) {
-          topWeight = edge.weight;
-          topReason = edge.reason;
-        }
-      });
-
-      const avg = sum / selected.length;
-      if (!best || avg > best.avg) {
-        best = {
-          dish: candidate,
-          avg,
-          reason: topReason || 'Adds variety to your current table.'
-        };
-      }
+    const choices = candidates.map(dish => {
+      const edges = selected.length
+        ? selected.map(other => graph.edgesMap[edgeKey(other.id, dish.id)]).filter(Boolean)
+        : Object.values(graph.edgesMap).filter(edge => edge.from === dish.id || edge.to === dish.id);
+      // Every candidate is compared against the same table, so summed weights give the same ranking as averages.
+      const score = edges.reduce((sum, edge) => sum + edge.weight, 0);
+      const strongest = edges.reduce((best, edge) => !best || edge.weight > best.weight ? edge : best, null);
+      let reason = 'Adds variety to your current table.';
+      if (selected.length) reason = strongest?.reason || reason;
+      else reason = edges.length ? 'Pairs well with other dishes on this menu.' : 'A dish to start your table.';
+      return { dish, score, reason: prefsNote ? reason + ' ' + prefsNote : reason };
     });
-
-    return withNote(best);
+    choices.sort((a, b) => b.score - a.score);
+    return { choices };
   }
 
   /* ===================================================================== */
@@ -2855,6 +2837,7 @@
   }
 
   function setPartySize(next) {
+    suggestions = null;
     partySize = Math.max(1, Math.min(10, next));
     el('party-count').textContent = String(partySize);
     el('party-dec').disabled = partySize <= 1;
@@ -2871,6 +2854,7 @@
   const hasDiner = (dishId, diner = selectedDiner) => dinersOf(dishId).includes(diner);
 
   function removeDishFromTable(dishId) {
+    suggestions = null;
     const ids = getTableIds();
     if (ids.includes(dishId)) ids.splice(ids.indexOf(dishId), 1);
     dinersOf(dishId).length = 0;
@@ -2909,7 +2893,7 @@
       warnIfAvoided(activeSample.byId[dishId]);
     }
 
-    currentSuggestion = null;
+    suggestions = null;
     updateTableButtons();
     renderRoundTable();
     if (dialog.open && currentDish) renderDish(currentDish);
@@ -3025,21 +3009,17 @@
 
   function renderSuggestionBanner() {
     const box = el('table-suggestion');
-    if (!currentSuggestion) {
-      box.hidden = true;
-      box.innerHTML = '';
-      return;
-    }
-    const d = currentSuggestion.dish;
-    box.hidden = false;
-    box.innerHTML =
-      '<div class="suggest-banner">' +
-        '<div class="suggest-text">' +
-          '<span class="suggest-title">Try adding: ' + esc(names(d).primary) + '</span>' +
-          '<span class="suggest-reason">' + esc(currentSuggestion.reason) + '</span>' +
-        '</div>' +
-        '<button class="btn-mini btn-mini--accent" type="button" data-add-suggested="' + d.id + '">Add</button>' +
-      '</div>';
+    box.hidden = !suggestions;
+    el('table-suggest-btn').hidden = !!suggestions;
+    if (!suggestions) return;
+    const { choices, reason } = suggestions;
+    const current = choices[suggestionIndex];
+    el('suggest-title').textContent = current ? 'Try adding: ' + names(current.dish).primary : 'No more suggestions';
+    el('suggest-reason').textContent = current
+      ? current.reason + (choices.length === 1 ? ' This is the only suggestion left.' : '')
+      : reason;
+    el('suggest-another').hidden = choices.length < 2;
+    el('suggest-add').hidden = !current;
   }
 
   // The rail's table pill: dishes on the table / people at it
@@ -3641,7 +3621,7 @@
     inspectedPlateId = null;
     hoveredPlateId = null;
     inspectedEdgeKey = null;
-    currentSuggestion = null;
+    suggestions = null;
     getActiveGraph(sample);
     renderMenuScreen();
     show('menu');
@@ -3937,7 +3917,7 @@
     el('prefs-clear').textContent = mine.length ? 'Clear' : 'Skip';
   }
   function prefsChanged() {
-    currentSuggestion = null; // a suggestion made for the old preferences may not suit now
+    suggestions = null; // recommendations for the old preferences may not suit now
     updateTableButtons();
     renderRoundTable();
     if (dialog.open && currentDish) renderDish(currentDish);
@@ -4317,26 +4297,24 @@
   });
 
   el('table-suggest-btn').addEventListener('click', () => {
-    if (getTableIds().length >= MAX_TABLE_DISHES) {
-      showToast('Your round table is full (10 dishes max).');
-      return;
-    }
-    const suggestion = suggestNextDish();
-    if (!suggestion) {
-      showToast('Every dish on this menu is already on your table.');
-      return;
-    }
-    if (!suggestion.dish) { // preferences rule out everything left
-      showToast(suggestion.reason);
-      return;
-    }
-    currentSuggestion = suggestion;
+    suggestions = getDishSuggestions();
+    suggestionIndex = 0;
     renderSuggestionBanner();
+    el('suggest-title').focus();
   });
 
-  el('table-suggestion').addEventListener('click', event => {
-    const addBtn = event.target.closest('[data-add-suggested]');
-    if (addBtn) toggleDishOnTable(addBtn.dataset.addSuggested);
+  el('suggest-dismiss').addEventListener('click', () => {
+    suggestions = null;
+    renderSuggestionBanner();
+    el('table-suggest-btn').focus();
+  });
+  el('suggest-another').addEventListener('click', () => {
+    suggestionIndex = (suggestionIndex + 1) % suggestions.choices.length;
+    renderSuggestionBanner();
+  });
+  el('suggest-add').addEventListener('click', () => {
+    toggleDishOnTable(suggestions.choices[suggestionIndex].dish.id);
+    el('table-suggest-btn').focus();
   });
 
   el('table-clear-btn').addEventListener('click', () => {
@@ -4346,7 +4324,7 @@
     inspectedPlateId = null;
     hoveredPlateId = null;
     inspectedEdgeKey = null;
-    currentSuggestion = null;
+    suggestions = null;
     updateTableButtons();
     renderRoundTable();
   });
