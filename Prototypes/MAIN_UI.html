@@ -957,6 +957,56 @@
   .btn,.btn-ghost,.btn-mini,.chip,.seg,.tag,.party-stepper,.toast,.order-close-btn,.sheet-close,.capture-hint{border-radius:999px}
   .party-btn,.sheet-close,.order-close-btn{border-radius:50%}
   .fabs .chip{border:0} /* bottom filters: no outline */
+
+  /* ===== Live camera, captured pages and the Gemini key ===== */
+  .capture--scan video.capture-img{background:var(--night)}
+  .capture-flash{position:absolute;inset:0;z-index:2;background:#fff;opacity:0;pointer-events:none}
+  .capture-flash.is-on{animation:capture-flash .35s ease-out}
+  @keyframes capture-flash{from{opacity:.85}to{opacity:0}}
+  /* Above the buttons: the hint, the pages taken so far, and the button that reads them */
+  .scan-dock{
+    position:absolute;bottom:248px;left:50%;transform:translateX(-50%);z-index:2;
+    display:flex;flex-direction:column;align-items:center;gap:10px;
+    width:max-content;max-width:calc(100% - 104px);
+  }
+  .scan-dock .capture-hint{position:static;transform:none;max-width:100%}
+  .scan-pages{display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:3px;scrollbar-width:none}
+  .scan-pages::-webkit-scrollbar{display:none}
+  .scan-page{position:relative;flex:0 0 auto;width:52px;height:66px;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px #fff,0 4px 12px rgba(0,0,0,.4)}
+  .scan-page img{display:block;width:100%;height:100%;object-fit:cover}
+  .scan-page button{
+    position:absolute;top:2px;right:2px;display:grid;place-items:center;width:22px;height:22px;padding:0;
+    border:0;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;font-size:14px;line-height:1;cursor:pointer;
+  }
+  .scan-read{width:auto;min-height:44px;padding:0 22px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  .fab--primary.is-shutter{background:#fff;color:var(--night);box-shadow:0 0 0 4px rgba(255,255,255,.45)}
+  .key-pill{
+    display:inline-flex;align-items:center;gap:8px;margin-top:10px;min-height:36px;padding:0 14px;
+    border:1px solid rgba(255,255,255,.5);border-radius:999px;background:rgba(0,0,0,.35);
+    color:#fff;font-size:14px;font-weight:600;cursor:pointer;
+  }
+  .key-pill:hover{background:rgba(0,0,0,.55)}
+  .key-pill:focus-visible{outline-color:#fff}
+  .field-label{font-size:14px;font-weight:600}
+  .key-field{display:flex;gap:8px}
+  .text-input{
+    flex:1;min-width:0;min-height:44px;padding:0 12px;
+    border:1px solid var(--line);border-radius:var(--r);background:var(--paper);color:var(--ink);
+    font:15px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  .text-input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .key-field .btn{width:auto}
+  .key-status{font-size:14px;line-height:1.4}
+  .key-status:empty{display:none}
+  .key-status.is-error{color:var(--harmony-clash)}
+  .key-status.is-ok{color:var(--harmony-great)}
+  .key-usage{font-size:14px;line-height:1.4;color:var(--muted)}
+  .key-usage:empty{display:none}
+  .key-usage a{color:inherit}
+  #key-dialog .sheet-body a{color:inherit}
+  #key-dialog details summary{cursor:pointer;font-size:14px;color:var(--muted)}
+  #key-dialog details[open] summary{margin-bottom:8px}
+  #key-remove{align-self:flex-start;min-height:32px;padding:0;color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
@@ -976,15 +1026,28 @@
     <section id="screen-scan" class="screen" aria-labelledby="scan-title">
             <div class="capture capture--scan">
         <img id="scan-photo" class="capture-img" src="assets/sample-night-cart.jpg" alt="Sample menu photo: red night-market cart sign with Chinese dish names in yellow">
+        <video id="scan-video" class="capture-img" playsinline muted hidden aria-label="Live camera view"></video>
+        <span class="capture-flash" id="capture-flash" aria-hidden="true"></span>
         <span class="corner corner--tl" aria-hidden="true"></span>
         <span class="corner corner--tr" aria-hidden="true"></span>
         <span class="corner corner--bl" aria-hidden="true"></span>
         <span class="corner corner--br" aria-hidden="true"></span>
-        <p class="capture-hint">Fit the whole menu in frame</p>
+        <div class="scan-dock">
+          <p class="capture-hint" id="capture-hint" aria-live="polite">Fit the whole menu in frame</p>
+          <ul class="scan-pages" id="scan-pages" aria-label="Menu pages to read" hidden></ul>
+          <button class="btn btn-primary scan-read" id="scan-read" type="button">Read sample menu</button>
+        </div>
       </div>
+      <!-- Upload any number of pages; the second input is the camera fallback when live video isn't available -->
+      <input type="file" id="file-upload" accept="image/*" multiple hidden>
+      <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
       <div class="scan-text">
         <h1 id="scan-title" class="display" data-screen-title tabindex="-1">Can I Have Uh</h1>
         <p>Translate Any Food</p>
+        <button class="key-pill" id="open-key" type="button" aria-haspopup="dialog">
+          <span class="ai-dot" id="key-dot" aria-hidden="true"></span>
+          <span id="key-pill-text">Add AI API key</span>
+        </button>
       </div>
 
       <div class="recent" id="recent" aria-live="polite" hidden></div>
@@ -1042,13 +1105,13 @@
         </div>
         <h2 class="display" id="error-title">We couldn't read this menu.</h2>
         <div>
-          <p>Two things got in the way:</p>
-          <ul class="error-list">
+          <p id="error-intro">Two things got in the way:</p>
+          <ul class="error-list" id="error-list">
             <li>Glare across the left half of the page.</li>
             <li>The bottom row was cut off.</li>
           </ul>
         </div>
-        <p class="error-fix"><strong>Try again:</strong> flatten the menu, keep your shadow off the paper, and fit all four corners in the frame.</p>
+        <p class="error-fix" id="error-fix"><strong>Try again:</strong> flatten the menu, keep your shadow off the paper, and fit all four corners in the frame.</p>
         <div class="stack">
           <button class="btn btn-primary" id="retake" type="button">Retake photo</button>
           <button class="btn btn-secondary" id="upload-error" type="button">Upload a photo</button>
@@ -1131,7 +1194,7 @@
               <button class="party-btn" id="party-inc" type="button" aria-label="Increase party size">+</button>
             </div>
 
-            <button class="ai-status-pill" id="table-ai-status" type="button" title="Click for config.local.js setup details">
+            <button class="ai-status-pill" id="table-ai-status" type="button" title="AI API key" aria-haspopup="dialog">
               <span class="ai-dot" id="table-ai-dot" aria-hidden="true"></span>
               <span id="table-ai-text">AI Graph: Local fallback</span>
             </button>
@@ -1222,8 +1285,8 @@
   <div class="fabs">
     <div class="chips" id="chips" role="group" aria-label="Menu sections"></div>
     <button class="fab" data-open-map type="button" aria-label="Show restaurant on map" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
-    <button class="fab" id="upload-btn" type="button" aria-label="Upload a photo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></button>
-    <button class="fab fab--primary" id="scan-btn" type="button" aria-label="Scan menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button class="fab" id="upload-btn" type="button" aria-label="Upload menu photos"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></button>
+    <button class="fab fab--primary" id="scan-btn" type="button" aria-label="Open camera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   </div>
 </div>
 
@@ -1328,28 +1391,38 @@
 </noscript>
 
 <!-- Written by tools/dish_images.py: Openverse photos per dish, with CC credits. -->
-<!-- 6 · Lightweight config.local.js Info Dialog -->
-<dialog id="config-info-dialog" aria-labelledby="config-info-title">
+<!-- 7 · AI API key (Gemini or OpenRouter): asked for on first visit when no key is set, and from the key pill / AI pill -->
+<dialog id="key-dialog" aria-labelledby="key-title">
   <article class="sheet">
     <div class="sheet-body">
-      <div class="topbar">
-        <h2 class="bar-title" id="config-info-title">Local API Key Setup</h2>
-        <button class="icon-btn icon-btn--bordered" id="config-info-close" type="button" aria-label="Close setup info">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18"/>
-          </svg>
-        </button>
+      <div class="sheet-head">
+        <h2 class="sheet-title" id="key-title" tabindex="-1">Connect live AI</h2>
+        <p class="sheet-sub" id="key-sub">Live AI reads the menus you photograph, translates every dish, and builds the pairing graph and your order.</p>
       </div>
-      <p class="t-sm" id="config-info-status"></p>
-      <p class="t-sm muted">Create a file named <strong>config.local.js</strong> in the same folder as this HTML file with the following line:</p>
-      <pre class="code-snippet">const API_KEY = "YOUR_GEMINI_API_KEY_HERE";</pre>
-      <p class="t-xs muted">Keep <code>config.local.js</code> out of version control (add it to <code>.gitignore</code>). When <code>API_KEY</code> is absent or left as the placeholder, MenuMate automatically uses its local recommendation graph without errors.</p>
-      <button class="btn btn-primary" id="config-info-done" type="button">Got it</button>
+      <form class="stack" id="key-form" novalidate>
+        <label class="field-label" for="key-input">Gemini or OpenRouter API key</label>
+        <div class="key-field">
+          <input class="text-input" id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza… or sk-or-…">
+          <button class="btn btn-secondary" id="key-show" type="button" aria-pressed="false">Show</button>
+        </div>
+        <p class="key-status" id="key-status" role="status"></p>
+        <p class="key-usage" id="key-usage" aria-live="polite"></p>
+        <details>
+          <summary>Model</summary>
+          <input class="text-input" id="model-input" type="text" autocomplete="off" spellcheck="false" aria-label="Model name">
+        </details>
+        <button class="btn-ghost" id="key-remove" type="button" hidden>Remove saved key</button>
+      </form>
+      <p class="t-xs muted">Use a Google key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>, or an <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a> key (sk-or-…). The key stays in this browser and is only sent to that service. Without one you can still try the sample menus.</p>
     </div>
+    <footer class="sheet-footer">
+      <button class="btn btn-primary" id="key-save" type="submit" form="key-form">Save key</button>
+      <button class="btn btn-secondary" id="key-skip" type="button">Not now</button>
+    </footer>
   </article>
 </dialog>
 
-<!-- Optional, git-ignored: const API_KEY = "..."; enables the live Gemini pairing graph -->
+<!-- Optional, git-ignored: const API_KEY = "..."; is used when no key was saved in the app -->
 <script src="config.local.js"></script>
 <script src="assets/dishes/photos.js"></script>
 <script>
@@ -2127,7 +2200,347 @@
   const safeUrl = url => /^https?:\/\//i.test(url) ? url : '#'; // credits come from a third-party API
   const dishPicture = dish => PHOTOS[dish.id]
     ? '<img src="' + esc(PHOTOS[dish.id].src) + '" alt="">'
-    : ''; // scraped photos only: no photo, empty tile
+    : ''; // no photo (yet): empty tile
+
+  /*
+    Live photos for scanned menus. Sample dishes use the scraped set in photos.js; a
+    scanned dish gathers up to 8 candidates from Openverse (CC photos, same source as
+    tools/dish_images.py) and Wikimedia Commons, and the AI picks the one that shows the
+    dish from a numbered contact sheet, or a close substitute (credited as similar), or none.
+    Without AI, a photo counts only if its title has every word of its query.
+  */
+  const PHOTO_CACHE_KEY = 'menumate.dishPhotos2'; // picks by dish (v1 held word-matched photos by query)
+  let photoCacheMap = null; // read on first use: storeGet is defined further down
+  const photoCache = () => photoCacheMap ||= (() => {
+    storeSet('menumate.dishPhotos', ''); // v1 cache: word-matched photos, superseded
+    try { return JSON.parse(storeGet(PHOTO_CACHE_KEY) || '{}'); } catch { return {}; }
+  })();
+  // Openverse allows 100 searches a minute (and 1000 a day) per address: space them out,
+  // and after a refusal wait a minute and retry; a second refusal in a row means the day's are spent.
+  const OPENVERSE_GAP_MS = 700;
+  let openverseNext = 0;
+  let openverseRefusals = 0;
+  let openverseBlocked = false; // the day's searches are spent: Commons only from here
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function openverseSlot() {
+    const now = Date.now();
+    const at = Math.max(now, openverseNext);
+    openverseNext = at + OPENVERSE_GAP_MS;
+    if (at > now) await sleep(at - now);
+  }
+
+  const queryWords = q => q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2);
+  const wordsMatch = (words, text) => {
+    const t = queryWords(text);
+    return words.filter(w => t.some(tw => tw.startsWith(w) || w.startsWith(tw) && tw.length > 3)).length;
+  };
+
+  // Openverse result → photo with credits
+  function openversePhoto(hit) {
+    const lic = (hit.license || '').toLowerCase();
+    return {
+      src: hit.thumbnail || hit.url,
+      title: hit.title || 'Untitled',
+      tags: (hit.tags || []).map(t => t.name).join(' '),
+      creator: hit.creator || 'unknown',
+      license: lic === 'pdm' ? 'Public domain' : lic === 'cc0' ? 'CC0' : 'CC ' + lic.toUpperCase() + ' ' + (hit.license_version || ''),
+      license_url: hit.license_url || '',
+      landing_url: hit.foreign_landing_url || hit.url || ''
+    };
+  }
+
+  async function searchOpenverse(query) {
+    let res;
+    for (;;) {
+      if (openverseBlocked) return [];
+      await openverseSlot();
+      res = await fetch('https://api.openverse.org/v1/images/?' + new URLSearchParams({
+        q: query, page_size: '20', category: 'photograph', mature: 'false'
+      }));
+      if (res.status !== 429) break;
+      if (++openverseRefusals >= 2) { openverseBlocked = true; return []; }
+      openverseNext = Math.max(openverseNext, Date.now() + 61000); // the minute's searches are spent
+    }
+    openverseRefusals = 0;
+    if (!res.ok) return [];
+    return ((await res.json()).results || []).map(openversePhoto);
+  }
+
+  async function searchCommons(query) {
+    const res = await fetch('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({
+      action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6',
+      gsrsearch: query + ' filetype:bitmap', gsrlimit: '20', prop: 'imageinfo',
+      iiprop: 'url|extmetadata', iiurlwidth: '500'
+    }));
+    if (!res.ok) return [];
+    const text = html => { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.trim(); };
+    return Object.values((await res.json()).query?.pages || {})
+      .sort((a, b) => a.index - b.index)
+      .filter(p => p.imageinfo?.[0])
+      .map(p => {
+        const info = p.imageinfo[0], meta = info.extmetadata || {};
+        return {
+          src: info.thumburl || info.url,
+          title: p.title.replace(/^File:|\.\w+$/g, ''),
+          tags: '',
+          creator: text(meta.Artist?.value) || 'unknown',
+          license: text(meta.LicenseShortName?.value) || 'see Commons',
+          license_url: meta.LicenseUrl?.value || info.descriptionurl,
+          landing_url: info.descriptionurl
+        };
+      });
+  }
+
+  // Both sources for one query, once per session (two dishes often share a query).
+  const searches = new Map();
+  function searchBoth(query) {
+    if (!searches.has(query)) {
+      const safe = search => search(query).catch(err => { console.warn('Photo search failed:', query, err); return []; });
+      searches.set(query, Promise.all([safe(searchOpenverse), safe(searchCommons)]).then(([a, b]) => [...a, ...b]));
+    }
+    return searches.get(query);
+  }
+
+  /*
+    Candidates for one dish, best first: up to 5 from its own names (the most specific
+    queries first, at most 3 each, so one noisy query can't fill the sheet), then the
+    plain description fills the rest, marked similar. Each must have its query's words in
+    its title or tags (all of a 1–2 word query, all but one of a longer one); `strict` ones
+    have them all in the title, which is all the word-matching fallback trusts without AI.
+  */
+  const MAX_SPECIFIC = 5, MAX_CANDIDATES = 8, MAX_PER_QUERY = 3;
+  // Second pass, for dishes still without a photo: just the kind of food ("salad", "curry"),
+  // from the last word of its plain description and of its English name.
+  const broadQueries = dish => {
+    const last = q => queryWords(q || '').pop();
+    const asked = dish.photoQueries || [];
+    return [...new Set([last(asked[asked.length - 1]), last(dish.en)].filter(Boolean))];
+  };
+  async function gatherCandidates(dish, broad = false) {
+    const latin = /^[\p{Script=Latin}\p{N}\p{P}\s]+$/u.test(dish.native);
+    const asked = (dish.photoQueries || []).map(q => q.trim().toLowerCase());
+    const generic = asked.length > 1 ? asked[asked.length - 1] : '';
+    const specific = [...new Set([...asked.slice(0, generic ? -1 : undefined), latin && dish.native.toLowerCase(), dish.en.toLowerCase()]
+      .filter(q => q && q !== generic))].slice(0, 2); // at most 3 searches a dish: Openverse's limit is tight
+    const out = [], seen = new Set();
+    const take = (results, query, similar, max, perQuery = MAX_PER_QUERY) => {
+      const words = queryWords(query);
+      if (!words.length) return;
+      const need = words.length <= 2 ? words.length : words.length - 1;
+      const scored = results
+        .map((p, i) => ({ p, i, title: wordsMatch(words, p.title), all: wordsMatch(words, p.title + ' ' + p.tags) }))
+        .filter(c => c.all >= need)
+        .sort((a, b) => b.title - a.title || b.all - a.all || a.i - b.i);
+      let taken = 0;
+      for (const c of scored) {
+        if (out.length >= max || taken >= perQuery) break;
+        const same = c.p.title.toLowerCase().replace(/[\d\s_-]+/g, ' ').trim(); // "IMG 0412" and "IMG 0413" are one shoot
+        if (seen.has(c.p.src) || seen.has(same)) continue;
+        seen.add(c.p.src).add(same);
+        out.push({ ...c.p, query, similar, strict: c.title === words.length });
+        taken++;
+      }
+    };
+    if (broad) {
+      for (const q of broadQueries(dish)) take(await searchBoth(q), q, true, MAX_CANDIDATES, 4);
+      return out;
+    }
+    for (const q of specific) {
+      if (out.length >= MAX_SPECIFIC) break;
+      take(await searchBoth(q), q, false, MAX_SPECIFIC);
+    }
+    if (generic) take(await searchBoth(generic), generic, true, MAX_CANDIDATES, MAX_CANDIDATES); // fills what's left
+    return out;
+  }
+
+  // No AI: the first candidate whose title has every word of its query (own names before similar).
+  const wordPick = candidates => candidates.find(c => c.strict) || null;
+
+  // Candidates as one numbered contact sheet (4×2 tiles of 192px): a single small image per dish.
+  const SHEET_TILE = 192, SHEET_COLS = 4;
+  function loadForSheet(src) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous'; // both sources send CORS headers, so the canvas stays readable
+      const timer = setTimeout(() => resolve(null), 10000);
+      img.onload = () => { clearTimeout(timer); resolve(img); };
+      img.onerror = () => { clearTimeout(timer); resolve(null); };
+      img.src = src;
+    });
+  }
+  async function contactSheet(candidates) {
+    const imgs = await Promise.all(candidates.map(c => loadForSheet(c.src)));
+    const shown = candidates.map((c, i) => ({ c, img: imgs[i] })).filter(x => x.img);
+    if (!shown.length) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = SHEET_TILE * SHEET_COLS;
+    canvas.height = SHEET_TILE * Math.ceil(shown.length / SHEET_COLS);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    shown.forEach(({ img }, i) => {
+      const x = (i % SHEET_COLS) * SHEET_TILE, y = Math.floor(i / SHEET_COLS) * SHEET_TILE;
+      const s = Math.min(img.naturalWidth, img.naturalHeight);
+      ctx.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, x + 2, y + 2, SHEET_TILE - 4, SHEET_TILE - 4);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(x + 2, y + 2, 34, 34);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), x + 19, y + 20);
+    });
+    try {
+      return { data: canvas.toDataURL('image/jpeg', 0.8).split(',')[1], shown: shown.map(x => x.c) };
+    } catch (err) { // a tainted canvas after all: no sheet, word matching instead
+      console.warn('Contact sheet unreadable:', err);
+      return null;
+    }
+  }
+
+  // One AI request for a batch of dishes: per dish, the number of the photo that shows it.
+  async function aiPickPhotos(entries, broad) {
+    const parts = [{ text: [
+      'You pick photos for dishes on a restaurant menu. Each dish below comes with a contact sheet of numbered candidate photos.',
+      'For each dish, pick the photo that best shows that food as it is served: on a plate, skewer, bowl or glass.',
+      'Never pick a raw ingredient, packaging, a menu, sign, building, person, animal, diagram or text.',
+      broad
+        ? 'None of these photos is the dish itself: pick the one that looks most like it would (same kind of food, similar colours and serving), and set exact to false.'
+        : 'If no photo shows this dish but one shows a close substitute (the same kind of food, e.g. another grilled pork skewer for a rare cut), pick it and set exact to false.',
+      'Answer 0 only when no photo is a plausible picture of this kind of food.'
+    ].join('\n') }];
+    entries.forEach(({ dish, sheet }, k) => {
+      parts.push({ text: 'Dish ' + (k + 1) + ': ' + dish.en + (dish.native !== dish.en ? ' (' + dish.native + ')' : '') +
+        (dish.desc ? '. ' + dish.desc : '') + ' Photos 1–' + sheet.shown.length + ':' });
+      parts.push({ inlineData: { mimeType: 'image/jpeg', data: sheet.data } });
+    });
+    parts.push({ text: 'Answer with JSON only: {"picks":[{"dish":1,"photo":3,"exact":true}]}, one entry per dish, in order.' });
+    const body = { contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } };
+    let parsed;
+    try {
+      parsed = await aiJson(body);
+    } catch (err) { // usually a moment's rate limit: once more after a pause
+      if (isKeyError(err)) throw err;
+      await sleep(4000);
+      parsed = await aiJson(body);
+    }
+    const picks = Array.isArray(parsed) ? parsed
+      : Array.isArray(parsed?.picks) ? parsed.picks
+      : Object.values(parsed || {}).find(Array.isArray) || [];
+    if (picks.length < entries.length) console.info('Photo picks: unexpected AI reply', parsed);
+    return picks.map(p => (typeof p === 'number' ? { photo: p } : p || {}));
+  }
+
+  const dishPhotoKey = dish => 'dish:' + (dish.en + '|' + dish.native).toLowerCase();
+  function rememberPhoto(dish, photo) {
+    const cache = photoCache();
+    cache[dishPhotoKey(dish)] = photo;
+    const keys = Object.keys(cache); // keep the cache small
+    if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => delete cache[k]);
+    storeSet(PHOTO_CACHE_KEY, JSON.stringify(cache));
+  }
+  function usePhoto(dish, cand, similar) {
+    const { strict, tags, ...photo } = cand; // only what the credit line needs
+    PHOTOS[dish.id] = { ...photo, similar };
+    rememberPhoto(dish, PHOTOS[dish.id]);
+    showFoundPhoto(dish);
+  }
+
+  // Picks for one batch: AI on the contact sheets, word matching where that can't run.
+  async function pickPhotos(dishes, candidateLists, broad = false) {
+    dishes.forEach((dish, i) => { if (!candidateLists[i].length) console.info('Photo:', dish.en, '- no candidates' + (broad ? ' (broad pass)' : '')); });
+    const entries = [];
+    await Promise.all(dishes.map(async (dish, i) => {
+      if (!candidateLists[i].length) return;
+      const sheet = hasValidApiKey() ? await contactSheet(candidateLists[i]) : null;
+      if (sheet) entries.push({ dish, sheet, candidates: candidateLists[i] });
+      else { const c = wordPick(candidateLists[i]); if (c) usePhoto(dish, c, c.similar); }
+    }));
+    if (!entries.length) return;
+    let picks;
+    try {
+      picks = await aiPickPhotos(entries, broad);
+    } catch (err) {
+      console.warn('AI photo pick failed, matching words instead:', err);
+      picks = null;
+    }
+    entries.forEach(({ dish, sheet, candidates }, k) => {
+      if (!picks) { const c = wordPick(candidates); if (c) usePhoto(dish, c, c.similar); return; }
+      const pick = picks.find(p => Number(p.dish) === k + 1) || picks[k] || {};
+      const n = Math.round(Number(pick.photo ?? pick.pick ?? pick.choice));
+      if (!(n >= 1 && n <= sheet.shown.length)) { // none fits: better empty than wrong
+        console.info('Photo:', dish.en, '- AI found none of', sheet.shown.length, 'fit' + (broad ? ' (broad pass)' : ''), pick);
+        if (PHOTOS[dish.id]?.provisional) { delete PHOTOS[dish.id]; showFoundPhoto(dish); }
+        return;
+      }
+      const cand = sheet.shown[n - 1];
+      usePhoto(dish, cand, broad || cand.similar || pick.exact === false);
+    });
+  }
+
+  // Puts a newly found photo into whatever is showing that dish right now.
+  function showFoundPhoto(dish) {
+    const card = el('menu-list').querySelector('[data-dish="' + dish.id + '"] .card-img');
+    if (card) card.innerHTML = dishPicture(dish);
+    const disc = el('table-plates').querySelector('[data-plate="' + dish.id + '"] .table-plate-disc');
+    if (disc) disc.innerHTML = dishPicture(dish) || esc(dish.native.charAt(0));
+    if (currentDish === dish.id) renderDishPhoto(dish);
+  }
+
+  // The hand-picked photos of the sample menus, by printed name: a scan of one of those
+  // menus (or any menu with the same dish) gets them at once.
+  const nameKey = name => String(name || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+  let samplePhotoMap = null;
+  function samplePhoto(dish) {
+    if (!samplePhotoMap) {
+      samplePhotoMap = new Map();
+      SAMPLES.forEach(sm => sm.dishes.forEach(d => {
+        if (!PHOTOS[d.id]) return;
+        [d.native, d.en].forEach(name => { if (nameKey(name) && !samplePhotoMap.has(nameKey(name))) samplePhotoMap.set(nameKey(name), PHOTOS[d.id]); });
+      }));
+    }
+    return samplePhotoMap.get(nameKey(dish.native)) || samplePhotoMap.get(nameKey(dish.en)) || null;
+  }
+
+  // Batches of 3 dishes: gather (paced by Openverse), show the word-matched photo as a first
+  // guess, then one AI pick per batch, which confirms, swaps or clears it, while the next gathers.
+  const PICK_BATCH = 3;
+  async function loadScannedPhotos(sample) {
+    const todo = [];
+    sample.dishes.forEach(dish => {
+      if (PHOTOS[dish.id]) return;
+      const known = samplePhoto(dish) || photoCache()[dishPhotoKey(dish)];
+      if (known) { PHOTOS[dish.id] = known; showFoundPhoto(dish); } // a sample's or seen before: no searching
+      else todo.push(dish);
+    });
+    const firstGuess = (dish, candidates) => {
+      const c = wordPick(candidates);
+      if (!c || PHOTOS[dish.id]) return;
+      const { strict, tags, ...photo } = c;
+      PHOTOS[dish.id] = { ...photo, provisional: true };
+      showFoundPhoto(dish);
+    };
+    const picking = [];
+    for (let i = 0; i < todo.length; i += PICK_BATCH) {
+      const batch = todo.slice(i, i + PICK_BATCH);
+      const lists = await Promise.all(batch.map(async dish => {
+        const candidates = await gatherCandidates(dish);
+        firstGuess(dish, candidates);
+        return candidates;
+      }));
+      picking.push(pickPhotos(batch, lists).catch(err => console.warn('Photo pick failed:', err)));
+    }
+    await Promise.all(picking);
+
+    // Still empty: try again with just the kind of food, credited as a similar dish.
+    const empty = todo.filter(dish => !PHOTOS[dish.id]);
+    for (let i = 0; i < empty.length; i += PICK_BATCH) {
+      const batch = empty.slice(i, i + PICK_BATCH);
+      const lists = await Promise.all(batch.map(dish => gatherCandidates(dish, true)));
+      await pickPhotos(batch, lists, true).catch(err => console.warn('Photo pick failed:', err));
+    }
+  }
 
   // Pair weight: +2 for a dish's first listed pairing, +1 for its second (both ways),
   // plus the pairing graph's edge weight (0–1) so every row has a best match.
@@ -2180,10 +2593,31 @@
   let showUsd = false;
   // ponytail: fixed demo rates, live rates if this ships
   const USD_PER = { cart: 0.14, tokyo: 0.0067 }; // yuan, yen
+  const usdRate = sample => sample.usdRate || USD_PER[sample.id]; // scanned menus: Gemini's estimate
   function money(price) {
-    const rate = USD_PER[activeSample.id];
-    if (!showUsd || !rate) return (activeSample.currency || '¥') + price;
-    return '$' + price.replace(/\d+(\.\d+)?/g, n => (n * rate).toFixed(2)); // keeps ranges like 10–12
+    const rate = usdRate(activeSample);
+    if (!showUsd || !rate) return (activeSample.currency ?? '¥') + price; // scanned menus may have no symbol
+    return '$' + price.replace(PRICE_NUMBER, n => {
+      const usd = parsePrice(n) * rate;
+      return usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }); // keeps ranges like 10–12
+  }
+  // One number as printed: "68,000", "68.000", "68 000", "1,234.50", "1.234,50", "7,50", "7.25"
+  const PRICE_NUMBER = /\d+(?:[.,'   ]\d+)*/g;
+  function parsePrice(text) {
+    let n = text.replace(/['   ]/g, '');
+    const lastDot = n.lastIndexOf('.'), lastComma = n.lastIndexOf(',');
+    if (lastDot >= 0 && lastComma >= 0) { // both: the later one is the decimal point
+      n = lastDot > lastComma ? n.replace(/,/g, '') : n.replace(/\./g, '').replace(',', '.');
+    } else {
+      const sep = lastComma >= 0 ? ',' : '.';
+      const groups = n.split(sep);
+      // 68,000 / 1.250.000: every group after the first has 3 digits → thousands; else 7,50 → decimal
+      n = groups.length > 1 && groups.slice(1).every(g => g.length === 3) && groups[0].length <= 3
+        ? groups.join('')
+        : groups.length === 2 ? groups.join('.') : groups.join('');
+    }
+    return Number(n) || 0;
   }
   const priceSpan = (cls, price) => '<span class="' + cls + '" data-price="' + esc(price) + '">' + esc(money(price)) + '</span>';
   function setUsd(on) {
@@ -2200,15 +2634,96 @@
 
   /* ===== Round table dish harmony (ported from menumate_round_table_dish_harmony_api.html) ===== */
   const MENU_AI_CONFIG = {
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.8-flash', // default (gemini-2.5-flash is retired); the key dialog can change it
     endpoint: 'https://generativelanguage.googleapis.com/v1beta/models'
   };
 
+  /* ===== AI key: saved in this browser from the key dialog, else config.local.js =====
+     A Google key (AIza…) calls Gemini directly; an OpenRouter key (sk-or-…) calls the same
+     models through OpenRouter's OpenAI-style API. Callers build Gemini-shaped requests either way. */
+  const KEY_STORE = 'menumate.geminiKey';
+  const MODEL_STORE = 'menumate.geminiModel';
+  const OPENROUTER = 'https://openrouter.ai/api/v1';
+  const memoryStore = {}; // when localStorage is blocked, the key lasts until the page closes
+  const storeGet = name => { try { return localStorage.getItem(name) || ''; } catch { return memoryStore[name] || ''; } };
+  const storeSet = (name, value) => {
+    try { value ? localStorage.setItem(name, value) : localStorage.removeItem(name); }
+    catch { if (value) memoryStore[name] = value; else delete memoryStore[name]; }
+  };
+  const fileKey = () => (typeof API_KEY === 'string' && API_KEY.trim() !== 'YOUR_GEMINI_API_KEY_HERE') ? API_KEY.trim() : '';
+  const savedKey = () => storeGet(KEY_STORE).trim();
+  const getApiKey = () => savedKey() || fileKey();
+  const isOpenRouter = (key = getApiKey()) => /^sk-or-/i.test(key);
+  const providerName = (key = getApiKey()) => (isOpenRouter(key) ? 'OpenRouter' : 'Gemini');
+  // Model names differ: OpenRouter wants "google/gemini-3.8-flash", Gemini wants "gemini-3.8-flash".
+  function modelFor(model, key = getApiKey()) {
+    const name = String(model || '').trim().replace(/^models\//, '') || MENU_AI_CONFIG.model;
+    if (isOpenRouter(key)) return name.includes('/') ? name : 'google/' + name;
+    return name.slice(name.lastIndexOf('/') + 1);
+  }
+  const geminiModel = () => modelFor(storeGet(MODEL_STORE));
+  if (/gemini-2\.5-flash$/.test(storeGet(MODEL_STORE))) storeSet(MODEL_STORE, ''); // retired: back to the default
+
   function hasValidApiKey() {
-    return typeof API_KEY !== 'undefined' &&
-      typeof API_KEY === 'string' &&
-      Boolean(API_KEY.trim()) &&
-      API_KEY.trim() !== 'YOUR_GEMINI_API_KEY_HERE';
+    return Boolean(getApiKey());
+  }
+
+  async function openRouterRequest(body, signal, key = getApiKey()) {
+    const res = await fetch(OPENROUTER + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model: geminiModel(), reasoning: { effort: 'low' }, ...body }), // light thinking: answers start sooner
+      signal
+    });
+    if (!res.ok) throw await geminiError(res);
+    return res;
+  }
+
+  // The OpenAI-style message for a Gemini-shaped request: images as data URLs, then the text.
+  const toOpenRouterContent = parts => parts.map(p => p.inlineData
+    ? { type: 'image_url', image_url: { url: 'data:' + p.inlineData.mimeType + ';base64,' + p.inlineData.data } }
+    : { type: 'text', text: p.text || '' });
+
+  // POST to a model method; throws an Error with .status and Google's message on HTTP errors.
+  async function geminiRequest(method, body, signal, key = getApiKey(), model = geminiModel()) {
+    const res = await fetch(MENU_AI_CONFIG.endpoint + '/' + encodeURIComponent(model) + ':' + method, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, // a header, so the key never sits in a URL
+      body: JSON.stringify(body),
+      signal
+    });
+    if (!res.ok) throw await geminiError(res);
+    return res;
+  }
+
+  async function geminiError(res) {
+    let detail = '';
+    try { detail = (await res.json())?.error?.message || ''; } catch { /* not JSON */ }
+    return Object.assign(new Error(providerName() + ' API HTTP ' + res.status + (detail ? ': ' + detail : '')), { status: res.status, detail });
+  }
+
+  const isKeyError = err => err && (err.status === 401 || err.status === 403 || (err.status === 400 && /api key/i.test(err.detail || '')));
+  const responseText = data => (data?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+  const parseModelJson = text => JSON.parse(text.replace(/^\s*```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim());
+
+  // One call whose answer is JSON. `body` is a Gemini generateContent request.
+  async function aiJson(body) {
+    let text;
+    if (isOpenRouter()) {
+      const res = await openRouterRequest({
+        messages: [{ role: 'user', content: toOpenRouterContent(body.contents[0].parts) }],
+        temperature: body.generationConfig?.temperature,
+        response_format: { type: 'json_object' }
+      });
+      const data = await res.json();
+      if (data.error) throw Object.assign(new Error(data.error.message), { status: data.error.code, detail: data.error.message });
+      text = data?.choices?.[0]?.message?.content || '';
+    } else {
+      const res = await geminiRequest('generateContent', body);
+      text = responseText(await res.json());
+    }
+    if (!text) throw new Error('Empty ' + providerName() + ' response');
+    return parseModelJson(text);
   }
 
   let toastTimer = null;
@@ -2220,7 +2735,7 @@
     toastTimer = setTimeout(() => { node.hidden = true; }, 3400);
   }
 
-  const configDialog = el('config-info-dialog');
+  const keyDialog = el('key-dialog');
   const MAX_TABLE_DISHES = 10;
   const tableBySample = {};  // { [sampleId]: string[] }
   const graphBySample = {};  // { [sampleId]: { source, status, nodes, edgesMap, funFacts } }
@@ -2442,7 +2957,7 @@
   }
 
   /**
-   * Calls Gemini API using global `API_KEY` from `config.local.js`.
+   * Calls Gemini with the key from the key dialog (or `config.local.js`).
    * Requests strict JSON with non-taste `funFacts` and weighted `edges` (omitting unrecommended pairs).
    */
   async function analyzeMenuWithAPI(sample) {
@@ -2475,29 +2990,13 @@
       JSON.stringify(menuPayload)
     ].join('\n');
 
-    const url = `${MENU_AI_CONFIG.endpoint}/${MENU_AI_CONFIG.model}:generateContent?key=${encodeURIComponent(API_KEY)}`;
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.4,
-          responseMimeType: 'application/json'
-        }
-      })
+    const parsed = await aiJson({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.4,
+        responseMimeType: 'application/json'
+      }
     });
-
-    if (!response.ok) {
-      throw new Error('Gemini API HTTP ' + response.status);
-    }
-
-    const data = await response.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) throw new Error('Empty Gemini response');
-
-    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-    const parsed = JSON.parse(cleaned);
 
     const validIds = new Set(sample.dishes.map(d => d.id));
     const fallback = buildFallbackGraph(sample);
@@ -2555,12 +3054,12 @@
 
     if (!liveKey) {
       el('reading-graph-dot').className = 'ai-dot';
-      el('reading-graph-text').textContent = 'Local pairing graph ready (add API_KEY in config.local.js for live AI).';
+      el('reading-graph-text').textContent = 'Local pairing graph ready (add an API key for live AI).';
       return;
     }
 
     el('reading-graph-dot').className = 'ai-dot ai-dot--loading';
-    el('reading-graph-text').textContent = 'Analyzing menu with Gemini API in parallel…';
+    el('reading-graph-text').textContent = 'Analyzing menu with ' + providerName() + ' in parallel…';
 
     analyzeMenuWithAPI(sample)
       .then(graph => {
@@ -2603,19 +3102,151 @@
       tableText.textContent = 'AI Graph: Analyzing…';
     } else if (graph && graph.source === 'api') {
       tableDot.className = 'ai-dot ai-dot--live';
-      tableText.textContent = 'AI Graph: Live (config.local.js)';
+      tableText.textContent = 'AI Graph: Live (' + providerName() + ')';
     } else {
       tableDot.className = 'ai-dot';
-      tableText.textContent = 'AI Graph: Local fallback';
+      tableText.textContent = live ? 'AI Graph: Local fallback' : 'AI Graph: Local · add key';
     }
   }
 
-  function openConfigInfoDialog() {
+  /* ===================================================================== */
+  /* GEMINI KEY DIALOG                                                     */
+  /* ===================================================================== */
+  let afterKeySaved = null; // e.g. the scan that was waiting for a key
+
+  function setKeyStatus(text, tone = '') {
+    const node = el('key-status');
+    node.textContent = text;
+    node.className = 'key-status' + (tone ? ' is-' + tone : '');
+  }
+
+  function updateKeyUI() {
     const live = hasValidApiKey();
-    el('config-info-status').textContent = live
-      ? 'Status: Live Gemini API active. API_KEY was detected from config.local.js.'
-      : 'Status: Local fallback active. Add a valid API_KEY in config.local.js to enable live Gemini pairing graphs and custom fun facts.';
-    if (!configDialog.open) configDialog.showModal();
+    el('key-dot').className = 'ai-dot' + (live ? ' ai-dot--live' : '');
+    el('key-pill-text').textContent = live ? providerName() + ' connected' : 'Add AI API key';
+    el('open-key').setAttribute('aria-label', live ? providerName() + ' connected. Change API key' : 'Add AI API key');
+    updateAiStatusUI();
+  }
+
+  // message: why the dialog opened (tone 'error' for a rejected key); then: runs once a key is saved
+  function openKeyDialog({ message = '', tone = '', then = null } = {}) {
+    afterKeySaved = then;
+    el('key-input').value = savedKey();
+    el('key-input').type = 'password';
+    el('key-show').textContent = 'Show';
+    el('key-show').setAttribute('aria-pressed', 'false');
+    el('model-input').value = geminiModel();
+    el('key-remove').hidden = !savedKey();
+    el('key-save').disabled = false;
+    const status = message ||
+      (savedKey() ? 'Connected. Your key is saved in this browser.'
+        : fileKey() ? 'Connected with the key in config.local.js. Paste a key here to use a different one.' : '');
+    setKeyStatus(status, tone || (!message && hasValidApiKey() ? 'ok' : ''));
+    showKeyUsage();
+    if (!keyDialog.open) keyDialog.showModal();
+    el('key-input').focus();
+  }
+
+  /*
+    Usage line under the key. OpenRouter reports a key's own spend to whoever holds it
+    (GET /key), so this works for a borrowed key too. Gemini has no such call: link to AI Studio.
+  */
+  let usageRun = 0;
+  const credits = n => '$' + (n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2));
+  async function showKeyUsage() {
+    const run = ++usageRun;
+    const key = getApiKey();
+    const line = el('key-usage');
+    if (!key) { line.textContent = ''; return; }
+    if (!isOpenRouter(key)) {
+      line.innerHTML = 'Usage: Gemini doesn’t report it to apps. The key’s owner can see it under ' +
+        '<a href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer">Usage in Google AI Studio</a>.';
+      return;
+    }
+    line.textContent = 'Usage: checking…';
+    let data;
+    try {
+      const res = await fetch(OPENROUTER + '/key', { headers: { Authorization: 'Bearer ' + key } });
+      if (res.status === 401 || res.status === 403) {
+        if (run === usageRun) line.textContent = 'Usage: OpenRouter rejected this key, so it can’t report usage.';
+        return;
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      data = (await res.json()).data || {};
+    } catch (err) {
+      if (run === usageRun) line.textContent = 'Usage: couldn’t reach OpenRouter (' + err.message + ').';
+      return;
+    }
+    if (run !== usageRun) return; // the dialog was reopened meanwhile
+    const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    const parts = [];
+    if (num(data.usage_daily) !== null) parts.push(credits(data.usage_daily) + ' today (UTC)');
+    if (num(data.usage_monthly) !== null) parts.push(credits(data.usage_monthly) + ' this month');
+    if (num(data.usage) !== null) parts.push(credits(data.usage) + ' in total');
+    let text = 'Usage: ' + (parts.join(' · ') || 'no spend reported') + '.';
+    if (num(data.limit) !== null) {
+      text += ' ' + (num(data.limit_remaining) !== null ? credits(data.limit_remaining) + ' left of a ' : 'Limit: ') +
+        credits(data.limit) + ' limit' + (data.limit_reset ? ' (resets ' + data.limit_reset + ')' : '') + '.';
+    } else {
+      text += ' No spending limit on this key.';
+    }
+    if (data.is_free_tier) text += ' Free tier: free models allow a small number of requests a day.';
+    line.textContent = text;
+  }
+
+  function closeKeyDialog() {
+    afterKeySaved = null;
+    if (keyDialog.open) keyDialog.close();
+  }
+
+  // A cheap check that the key works and the model exists, without spending any tokens.
+  async function checkKey(key, model) {
+    if (isOpenRouter(key)) {
+      const auth = { Authorization: 'Bearer ' + key };
+      const res = await fetch(OPENROUTER + '/key', { headers: auth }); // 401 for a bad key
+      if (!res.ok && res.status !== 429) throw await geminiError(res);
+      const found = await fetch(OPENROUTER + '/models/' + model.split(':')[0] + '/endpoints', { headers: auth });
+      // A retired model still answers 200, just with no providers serving it
+      const served = found.ok ? ((await found.json().catch(() => null))?.data?.endpoints || []).length : 0;
+      if (found.status === 404) throw Object.assign(new Error('No such model'), { status: 404, detail: 'there is no model by that name' });
+      if (found.ok && !served) {
+        throw Object.assign(new Error('Model not served'), { status: 404, detail: 'nobody serves it any more (it may be retired)' });
+      }
+      return;
+    }
+    const res = await fetch(MENU_AI_CONFIG.endpoint + '/' + encodeURIComponent(model), { headers: { 'x-goog-api-key': key } });
+    if (!res.ok && res.status !== 429) throw await geminiError(res); // 429: the key is fine, just busy
+  }
+
+  async function saveKey(event) {
+    event.preventDefault();
+    const key = el('key-input').value.trim();
+    const model = modelFor(el('model-input').value, key); // "gemini-3.8-flash" becomes "google/…" for OpenRouter
+    const who = providerName(key);
+    if (!key) {
+      setKeyStatus('Paste your key first.', 'error');
+      el('key-input').focus();
+      return;
+    }
+    el('key-save').disabled = true;
+    setKeyStatus('Checking the key with ' + who + '…');
+    let note = who + ' connected — live AI is on.';
+    try {
+      await checkKey(key, model);
+    } catch (err) {
+      el('key-save').disabled = false;
+      if (err.status === 404) return setKeyStatus(who + ' can’t run "' + model + '"' + (err.detail ? ': ' + err.detail : '') + '. Check the name under Model.', 'error');
+      if (err.status) return setKeyStatus(who + ' rejected this key: ' + (err.detail || 'HTTP ' + err.status), 'error');
+      note = 'Saved, but ' + who + " couldn't be reached to check it. It'll be tried on your next scan.";
+    }
+    storeSet(KEY_STORE, key);
+    storeSet(MODEL_STORE, model === modelFor('', key) ? '' : model);
+    const then = afterKeySaved;
+    closeKeyDialog();
+    updateKeyUI();
+    showToast(note);
+    if (then) then();
+    else if (currentScreen === 'menu' && getActiveGraph().source !== 'api') startGraphAnalysis(activeSample); // upgrade this menu now
   }
 
   /* ===================================================================== */
@@ -3197,22 +3828,10 @@
       '{ "nativeOrder": "...", "romanization": "...", "englishGloss": "..." }'
     ].join('\n');
 
-    const url = `${MENU_AI_CONFIG.endpoint}/${MENU_AI_CONFIG.model}:generateContent?key=${encodeURIComponent(API_KEY)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.4 }
-      })
+    const parsed = await aiJson({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.4 }
     });
-
-    if (!res.ok) throw new Error('Gemini order API error ' + res.status);
-    const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) throw new Error('Empty Gemini order response');
-
-    const parsed = JSON.parse(rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim());
     if (!parsed.nativeOrder) throw new Error('Missing nativeOrder in response');
 
     return {
@@ -3294,7 +3913,7 @@
     box.hidden = false;
     el('order-box-title').textContent = 'Order in ' + activeSample.langLabel + ' · Party of ' + partySize;
     const badge = el('order-source-badge');
-    badge.textContent = order.source === 'gemini' ? 'Gemini AI' : 'Local template';
+    badge.textContent = order.source === 'gemini' ? 'Live AI' : 'Local template';
     badge.className = 'order-source-badge' + (order.source === 'gemini' ? ' order-source-badge--ai' : '');
 
     el('order-stale-banner').hidden = !order.stale;
@@ -3406,6 +4025,8 @@
       el(SCREENS[key]).hidden = key !== name;
     });
     currentScreen = name;
+    if (name !== 'scan') stopCamera(); // the camera only runs while the viewfinder is showing
+    renderScanDock();
     window.scrollTo(0, 0);
     document.querySelector('.app').scrollTop = 0; // wide screens scroll inside the phone outline
     if (focus) {
@@ -3427,7 +4048,8 @@
     }
     box.innerHTML =
       '<button class="recent-card" type="button" data-open-menu>' +
-        '<span class="thumb" aria-hidden="true">' + esc(lastScanned.native.charAt(0)) + '</span>' +
+        '<span class="thumb" aria-hidden="true">' +
+          (lastScanned.scanned ? '<img src="' + esc(lastScanned.photo) + '" alt="">' : esc(lastScanned.native.charAt(0))) + '</span>' +
         '<span>' +
           '<span class="recent-name">' + esc(lastScanned.name + ' · ' + lastScanned.native) + '</span>' +
           '<span class="recent-meta t-sm muted">' + lastScanned.dishes.length + ' dishes · Scanned just now</span>' +
@@ -3500,11 +4122,25 @@
     el('lang-en').textContent = 'EN';
     el('lang-native').textContent = activeSample.langLabel;
     updateLangButtons();
-    el('cur-seg').hidden = !USD_PER[activeSample.id]; // already in dollars: nothing to convert
+    el('cur-seg').hidden = !usdRate(activeSample); // already in dollars: nothing to convert
     el('cur-native').textContent = activeSample.currency || '¥';
+    if (!usdRate(activeSample)) setUsd(false);
     renderChips();
     renderMenu();
     renderRoundTable();
+  }
+
+  function renderDishPhoto(dish) {
+    const photo = PHOTOS[dish.id];
+    el('dish-hero-char').innerHTML = dishPicture(dish);
+    el('dish-hero-char').setAttribute('aria-label',
+      (photo ? (photo.similar ? 'Photo of a dish similar to ' : 'Photo of ') : 'No photo found for ') + dish.en);
+    el('dish-credit').hidden = !photo;
+    el('dish-credit').innerHTML = photo
+      ? (photo.similar ? 'Similar dish, not this restaurant’s: ' : 'Photo: ') + '<a href="' + esc(safeUrl(photo.landing_url)) + '" target="_blank" rel="noopener">' + esc(photo.title) + '</a>' +
+        ' by ' + esc(photo.creator) + ', <a href="' + esc(safeUrl(photo.license_url)) + '" target="_blank" rel="noopener">' +
+        esc(photo.license) + '</a>'
+      : '';
   }
 
   function renderDish(id, focusTitle = false) {
@@ -3513,16 +4149,7 @@
     currentDish = id;
     const n = names(dish);
 
-    const photo = PHOTOS[dish.id];
-    el('dish-hero-char').innerHTML = dishPicture(dish);
-    el('dish-hero-char').setAttribute('aria-label',
-      (photo ? 'Photo of ' : 'No photo found for ') + dish.en);
-    el('dish-credit').hidden = !photo;
-    el('dish-credit').innerHTML = photo
-      ? 'Photo: <a href="' + esc(safeUrl(photo.landing_url)) + '" target="_blank" rel="noopener">' + esc(photo.title) + '</a>' +
-        ' by ' + esc(photo.creator) + ', <a href="' + esc(safeUrl(photo.license_url)) + '" target="_blank" rel="noopener">' +
-        esc(photo.license) + '</a>'
-      : '';
+    renderDishPhoto(dish);
     el('dish-title').textContent = n.primary;
     el('dish-sub').textContent = n.secondary;
 
@@ -3632,11 +4259,19 @@
 
   function selectSample(id) {
     selectedSample = SAMPLES.find(sample => sample.id === id) || SAMPLES[0];
+    pages = []; // a sample replaces any photos taken so far
+    stopCamera();
+    showSamplePhoto();
+  }
+
+  function showSamplePhoto() {
+    viewfinderSample = true;
     el('scan-photo').src = selectedSample.photo;
     el('scan-photo').alt = 'Sample menu photo: ' + selectedSample.photoAlt;
     document.querySelectorAll('[data-sample]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.sample === selectedSample.id));
     });
+    renderScanDock();
   }
 
   function cancelScanTimer() {
@@ -3695,9 +4330,12 @@
       ...ZH_MEMES,
     ],
   };
-  function showTip(sample) {
-    const tips = TIPS[sample.id] || TIPS.cart;
-    const [kicker, word, say, text] = tips[Math.floor(Math.random() * tips.length)];
+  // A scanned menu's tips come from the model as it reads (see liveTips in startRealScan);
+  // until the first one arrives, a neutral line rather than another country's tip.
+  const WAITING_TIP = ['Reading', '', '', 'Fun facts about this menu’s food and language will show up here in a moment.'];
+  function showTip(sample, tip) {
+    const tips = sample && TIPS[sample.id];
+    const [kicker, word, say, text] = tip || (tips ? tips[Math.floor(Math.random() * tips.length)] : WAITING_TIP);
     el('tip-kicker').textContent = kicker;
     el('tip-word').textContent = word;
     el('tip-say').textContent = say;
@@ -3797,18 +4435,23 @@
     requestAnimationFrame(frame);
   }
 
+  function resetParty() { // a fresh party of one for every scan: the others add themselves
+    avatars = [];
+    selectedDiner = 0;
+    document.querySelectorAll('.avatars').forEach(box => { box.textContent = ''; });
+    setPartySize(1);
+  }
+
   function startScan() {
     cancelScanTimer();
     const run = ++scanRun;
     const sample = selectedSample;
+    lastScanKind = 'sample';
 
     el('reading-source').textContent = sample.name + ' · ' + sample.meta;
-    avatars = []; // a fresh party of one (and an empty table) for every scan: the others add themselves
-    selectedDiner = 0;
-    tableBySample[sample.id] = [];
+    tableBySample[sample.id] = []; // and an empty table
     dinersBySample[sample.id] = {};
-    document.querySelectorAll('.avatars').forEach(box => { box.textContent = ''; });
-    setPartySize(1);
+    resetParty();
     showTip(sample);
     el('scan-pct').textContent = '0%';
     show('reading');
@@ -3846,6 +4489,513 @@
         }, 200);
       }
     }, READ_MS / total);
+  }
+
+  /* ===================================================================== */
+  /* YOUR OWN MENU: live camera or uploaded photos, read by Gemini         */
+  /* ===================================================================== */
+  const MAX_PAGES = 8;
+  const MAX_SIDE = 2048;     // px on the long side: sharp enough for small print, small enough to send
+  const READ_TIMEOUT_MS = 120000;
+  let pages = [];            // [{ url: JPEG data URL }] waiting to be read
+  let cameraStream = null;
+  let cameraStarting = false;
+  let scanAbort = null;
+  let lastScanKind = 'sample'; // 'sample' | 'photo': what Retake does on the error screen
+  let viewfinderSample = true; // the viewfinder shows a sample photo (false: one of yours)
+
+  function renderScanDock() {
+    const live = Boolean(cameraStream);
+    const n = pages.length;
+    el('capture-hint').textContent = live
+      ? (n ? 'Page ' + (n + 1) + '? Snap it, or read the menu' : 'Fit the whole menu in frame, then tap the shutter')
+      : n ? n + (n === 1 ? ' page' : ' pages') + ' ready' : 'Fit the whole menu in frame';
+    el('scan-pages').hidden = !n;
+    el('scan-pages').innerHTML = pages.map((page, i) =>
+      '<li class="scan-page">' +
+        '<img src="' + esc(page.url) + '" alt="Page ' + (i + 1) + '">' +
+        '<button type="button" data-remove-page="' + i + '" aria-label="Remove page ' + (i + 1) + '">×</button>' +
+      '</li>').join('');
+    if (!live && !n && !viewfinderSample) el('capture-hint').textContent = 'Open the camera or upload to scan another menu';
+    const read = el('scan-read');
+    read.hidden = !n && (live || !viewfinderSample); // nothing to read
+    read.textContent = n ? 'Read menu' + (n > 1 ? ' · ' + n + ' pages' : '') : 'Read sample menu';
+    const shutter = el('scan-btn');
+    shutter.classList.toggle('is-shutter', live);
+    shutter.setAttribute('aria-label', live ? 'Take photo' : 'Open camera');
+  }
+
+  async function openCamera() {
+    if (cameraStream || cameraStarting) return;
+    if (!navigator.mediaDevices?.getUserMedia) return el('file-camera').click(); // phone camera via the file picker
+    cameraStarting = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } },
+        audio: false
+      });
+      if (currentScreen !== 'scan') return stream.getTracks().forEach(t => t.stop());
+      cameraStream = stream;
+      const video = el('scan-video');
+      video.srcObject = stream;
+      video.hidden = false;
+      await video.play().catch(() => {});
+    } catch (err) {
+      console.warn('Camera unavailable:', err);
+      showToast(err && err.name === 'NotAllowedError'
+        ? 'Camera blocked. Allow it in the browser, or upload a photo instead.'
+        : 'No camera found. Upload a photo of the menu instead.');
+    } finally {
+      cameraStarting = false;
+      renderScanDock();
+    }
+  }
+
+  function stopCamera() {
+    if (!cameraStream) return;
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+    const video = el('scan-video');
+    video.srcObject = null;
+    video.hidden = true;
+  }
+
+  function toJpeg(source, w, h) {
+    const k = Math.min(1, MAX_SIDE / Math.max(w, h));
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
+    canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  }
+
+  function addPage(url) {
+    if (pages.length >= MAX_PAGES) return showToast('That’s ' + MAX_PAGES + ' pages — read these first.');
+    pages.push({ url });
+    viewfinderSample = false;
+    el('scan-photo').src = url; // re-themes the app from your menu (see applyPalette)
+    el('scan-photo').alt = 'Your menu photo, page ' + pages.length;
+    document.querySelectorAll('[data-sample]').forEach(button => button.setAttribute('aria-pressed', 'false'));
+    renderScanDock();
+  }
+
+  function snapPhoto() {
+    const video = el('scan-video');
+    if (!video.videoWidth) return showToast('The camera is still starting…');
+    addPage(toJpeg(video, video.videoWidth, video.videoHeight));
+    const flash = el('capture-flash');
+    flash.classList.remove('is-on');
+    void flash.offsetWidth; // restart the animation
+    flash.classList.add('is-on');
+  }
+
+  async function addFiles(files) {
+    const images = [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+    if (!images.length) return;
+    for (const file of images) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        addPage(toJpeg(img, img.naturalWidth, img.naturalHeight));
+      } catch (err) {
+        console.warn('Could not open image', file.name, err);
+        showToast('Couldn’t open ' + file.name + '. Try a JPEG or PNG.');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+  }
+
+  function removePage(i) {
+    pages.splice(i, 1);
+    if (pages.length) {
+      el('scan-photo').src = pages[pages.length - 1].url;
+      renderScanDock();
+    } else {
+      showSamplePhoto();
+    }
+  }
+
+  function readStaged() {
+    if (pages.length) startRealScan();
+    else startScan();
+  }
+
+  /* What Gemini returns: the menu as a sample object (see SAMPLES), streamed so dishes count up live. */
+  const str = (description, extra) => ({ type: 'STRING', description, ...extra });
+  const MENU_SCHEMA = {
+    type: 'OBJECT',
+    properties: {
+      readable: { type: 'BOOLEAN', description: 'false when the photos are not a menu, or too blurry, dark, glary or cut off to read most dishes' },
+      problems: { type: 'ARRAY', items: str('One short, specific reason, e.g. "Glare across the left half of the page."') },
+      name: str('Restaurant or stall name in English. If none is printed, a short descriptive name like "Noodle stall".'),
+      native: str("The name in the menu's own script"),
+      meta: str('Cuisine · kind of place, e.g. "Chinese · street cart" or "Tokyo · izakaya"'),
+      language: str("The menu language's name written in that language, e.g. 中文, 日本語, 한국어, Español, ภาษาไทย, English"),
+      tips: {
+        type: 'ARRAY',
+        description: '4 loading-screen tips for a traveller about to eat here, about THIS menu: its cuisine, its dishes, the language it is written in, or local dining etiquette. Each different, true, and fun.',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            kicker: str('One of: Fun fact, Language, Etiquette, Tip'),
+            word: str("A word or short phrase in the menu's own language and script, e.g. a dish name or a useful phrase"),
+            say: str('How to say it: romanization; empty if the menu is in English'),
+            text: str('One or two short English sentences, under 120 characters')
+          },
+          required: ['kicker', 'word', 'say', 'text'],
+          propertyOrdering: ['kicker', 'word', 'say', 'text']
+        }
+      },
+      currency: str('Price symbol for this currency, e.g. ¥, $, €, ₩, ฿. Empty if no prices are printed.'),
+      usdPerUnit: { type: 'NUMBER', description: 'Approximate US dollars per 1 unit of the menu currency (1 for USD, 0 if unknown)' },
+      sections: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            id: str('lowercase ascii slug, unique'),
+            native: str('Section heading as printed, in the native script; empty if the menu has none'),
+            label: str('English section name'),
+            short: str('1–2 word English label, at most 10 characters')
+          },
+          required: ['id', 'native', 'label', 'short'],
+          propertyOrdering: ['id', 'native', 'label', 'short']
+        }
+      },
+      dishes: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            id: str('lowercase ascii slug, unique'),
+            section: str('id of its section'),
+            native: str('Dish name exactly as printed, in the native script'),
+            roman: str('Romanization: pinyin with tone marks, Hepburn, Revised Romanization… Repeat the name for Latin-script menus.'),
+            en: str('Natural English name a diner would understand'),
+            photoQueries: { type: 'ARRAY', items: str('1–3 words'), description: '2–3 photo searches for this dish, most specific first. Start with its best-known name in Latin letters (e.g. "fish amok", "magret de canard", "beef chow fun"); end with 1–2 very common words for this kind of food that any photo site has many photos of (e.g. "yakitori", "fish curry", "fried noodles", "papaya salad")' },
+            price: str('Price digits as printed, without the currency symbol, e.g. "12", "10–12", "7.25". Empty if none.'),
+            heat: str('Chilli heat', { enum: ['None', 'Mild', 'Medium', 'Hot'] }),
+            tags: { type: 'ARRAY', items: str('e.g. Vegetarian, Vegan, Seafood, Raw, House special, Chef\'s choice') },
+            taste: str('Three short taste/texture words joined by " · ", e.g. "smoky · soy · cabbage"'),
+            ingredients: str('Main ingredients in English, comma-separated'),
+            desc: str('1–2 plain sentences: what it is and what to expect'),
+            origin: str('One sentence on where it comes from or what the name means'),
+            pairings: { type: 'ARRAY', items: str('id of another dish on this menu that goes well with it') },
+            allergens: str('Likely allergens. If inferred rather than printed, say so and suggest asking the staff.')
+          },
+          required: ['id', 'section', 'native', 'roman', 'en', 'photoQueries', 'price', 'heat', 'tags', 'taste', 'ingredients', 'desc', 'origin', 'pairings', 'allergens'],
+          propertyOrdering: ['id', 'section', 'en', 'photoQueries', 'native', 'roman', 'price', 'heat', 'tags', 'taste', 'ingredients', 'desc', 'origin', 'pairings', 'allergens']
+        }
+      }
+    },
+    required: ['readable', 'problems', 'name', 'native', 'meta', 'language', 'tips', 'currency', 'usdPerUnit', 'sections', 'dishes'],
+    propertyOrdering: ['readable', 'problems', 'name', 'native', 'meta', 'language', 'tips', 'currency', 'usdPerUnit', 'sections', 'dishes']
+  };
+
+  const MENU_PROMPT = [
+    'You are MenuMate, helping a traveller understand a restaurant menu. The photos are pages of ONE menu.',
+    'Read every dish that is printed, in menu order. Never invent dishes that are not on the menu.',
+    'Group dishes into the menu\'s own sections; if it has none, make 2–5 sensible ones.',
+    'Give each dish 2 pairings: ids of other dishes on this menu that go well with it (a contrast in texture, heat or richness).',
+    'Tag a dish "Vegetarian" only if it has no meat, fish or seafood. List real ingredients in English so diets can be checked.',
+    'If the photos are not a menu or too unreadable, set readable to false, explain in problems, and return no dishes.',
+    'If only part is readable, read what you can, set readable to true, and say what was missed in problems.'
+  ].join('\n');
+
+  // Gemini's schema dialect → standard JSON Schema, for OpenRouter's response_format
+  function toJsonSchema(schema) {
+    const out = {};
+    Object.entries(schema).forEach(([k, v]) => {
+      if (k === 'propertyOrdering') return;
+      if (k === 'type') out.type = v.toLowerCase();
+      else if (k === 'items') out.items = toJsonSchema(v);
+      else if (k === 'properties') out.properties = Object.fromEntries(Object.entries(v).map(([name, p]) => [name, toJsonSchema(p)]));
+      else out[k] = v;
+    });
+    if (out.type === 'object') out.additionalProperties = false;
+    return out;
+  }
+
+  // Streams the answer; onText gets the JSON text so far, so the loading screen can count dishes as they arrive.
+  async function streamMenuRead(shots, signal, onText) {
+    const model = geminiModel();
+    const openRouter = isOpenRouter();
+    const parts = [
+      ...shots.map(shot => ({ inlineData: { mimeType: 'image/jpeg', data: shot.url.slice(shot.url.indexOf(',') + 1) } })),
+      { text: MENU_PROMPT }
+    ];
+    let res;
+    if (openRouter) {
+      const schema = toJsonSchema(MENU_SCHEMA);
+      parts[parts.length - 1] = { // the schema in the prompt too, for models that ignore response_format
+        text: MENU_PROMPT + '\nAnswer with JSON only, matching this JSON Schema (keys in this order):\n' + JSON.stringify(schema)
+      };
+      res = await openRouterRequest({
+        messages: [{ role: 'user', content: toOpenRouterContent(parts) }],
+        temperature: 0.2,
+        max_tokens: 32768,
+        stream: true,
+        response_format: { type: 'json_schema', json_schema: { name: 'menu', strict: true, schema } }
+      }, signal);
+    } else {
+      const generationConfig = {
+        temperature: 0.2,
+        maxOutputTokens: 32768,
+        responseMimeType: 'application/json',
+        responseSchema: MENU_SCHEMA
+      };
+      // Light thinking so dishes start streaming at once (2.5 takes a budget, 3.x a level)
+      if (/^gemini-2\.5-flash/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      else if (/^gemini-3/.test(model)) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+      res = await geminiRequest('streamGenerateContent?alt=sse', { contents: [{ role: 'user', parts }], generationConfig }, signal);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '', text = '', blocked = '', finish = '';
+    const handle = event => { // one server-sent event: "data: {json}" lines (OpenRouter also sends ": comments" and [DONE])
+      const data = event.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\n');
+      if (!data || data === '[DONE]') return;
+      const chunk = JSON.parse(data);
+      if (chunk.error) throw Object.assign(new Error(chunk.error.message), { status: chunk.error.code, detail: chunk.error.message });
+      let piece;
+      if (openRouter) {
+        const choice = chunk.choices?.[0];
+        finish = choice?.finish_reason || finish;
+        piece = choice?.delta?.content || '';
+      } else {
+        blocked = chunk.promptFeedback?.blockReason || blocked;
+        finish = chunk.candidates?.[0]?.finishReason || finish;
+        piece = responseText(chunk);
+      }
+      if (piece) {
+        text += piece;
+        onText(text);
+      }
+    };
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = done ? '' : events.pop();
+      events.forEach(handle);
+      if (done) break;
+    }
+    if (!text) throw new Error(blocked ? 'Gemini declined to read these photos (' + blocked + ').' : providerName() + ' sent back an empty answer.');
+    if (finish === 'MAX_TOKENS' || finish === 'length') console.warn('Menu read hit the output limit; the last dishes may be cut.');
+    return text;
+  }
+
+  // Gemini's JSON → a sample like SAMPLES[i]. Ids are made unique per scan (dish ids key shared caches).
+  function buildScannedSample(raw, id, shots) {
+    const s = v => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
+    const slug = v => s(v).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const list = v => (Array.isArray(v) ? v : []);
+
+    const sections = [];
+    const sectionIds = new Map(); // Gemini's id → ours
+    list(raw.sections).forEach((sec, i) => {
+      const key = s(sec.id) || 'section' + i;
+      if (sectionIds.has(key)) return;
+      const ours = (slug(sec.id) || 'section') + '-' + i;
+      sectionIds.set(key, ours);
+      const label = s(sec.label) || s(sec.native) || 'Section ' + (i + 1);
+      sections.push({ id: ours, native: s(sec.native), label, short: s(sec.short) || label });
+    });
+
+    const rawDishes = list(raw.dishes).filter(d => d && (s(d.en) || s(d.native)));
+    const dishIds = new Map(rawDishes.map((d, i) => [s(d.id) || 'dish' + i, id + '-d' + i]));
+    const currency = s(raw.currency);
+    const stripCurrency = price => (currency ? price.split(currency).join('') : price).trim();
+    const dishes = rawDishes.map((d, i) => {
+      const ours = id + '-d' + i;
+      let section = sectionIds.get(s(d.section));
+      if (!section) {
+        if (!sectionIds.has('__other')) {
+          sectionIds.set('__other', 'more');
+          sections.push({ id: 'more', native: '', label: 'More dishes', short: 'More' });
+        }
+        section = 'more';
+      }
+      const en = s(d.en) || s(d.native);
+      return {
+        id: ours, section,
+        native: s(d.native) || en, roman: s(d.roman), en,
+        photoQueries: list(d.photoQueries).map(s).filter(Boolean).slice(0, 3),
+        price: stripCurrency(s(d.price)),
+        heat: ['Mild', 'Medium', 'Hot'].includes(d.heat) ? d.heat : '',
+        tags: list(d.tags).map(s).filter(Boolean).slice(0, 3),
+        taste: s(d.taste),
+        ingredients: s(d.ingredients) || 'Not listed on the menu.',
+        desc: s(d.desc),
+        origin: s(d.origin),
+        pairings: [...new Set(list(d.pairings).map(p => dishIds.get(s(p))))].filter(p => p && p !== ours).slice(0, 2),
+        allergens: s(d.allergens) || 'Not printed on the menu, so ask the staff.'
+      };
+    });
+    const used = new Set(dishes.map(d => d.section));
+    const rate = Number(raw.usdPerUnit);
+    const name = s(raw.name) || 'Your menu';
+
+    return {
+      id, scanned: true,
+      readable: raw.readable !== false && dishes.length > 0,
+      problems: list(raw.problems).map(s).filter(Boolean),
+      name,
+      native: s(raw.native) || name,
+      meta: s(raw.meta) || 'Scanned menu',
+      currency,
+      usdRate: currency && currency !== '$' && Number.isFinite(rate) && rate > 0 && rate !== 1 ? rate : 0,
+      photo: shots[0].url,
+      yelp: 'https://www.yelp.com/search?find_desc=' + encodeURIComponent(name),
+      photoAlt: 'your menu photo',
+      langLabel: s(raw.language) || 'Original',
+      sections: sections.filter(sec => used.has(sec.id)),
+      dishes,
+      byId: Object.fromEntries(dishes.map(d => [d.id, d]))
+    };
+  }
+
+  const DEFAULT_FIX = 'flatten the menu, keep your shadow off the paper, and fit all four corners in the frame.';
+  function showScanError(problems, fix = DEFAULT_FIX) {
+    const n = problems.length;
+    el('error-intro').textContent = n === 1 ? 'What got in the way:' : (n === 2 ? 'Two things' : 'A few things') + ' got in the way:';
+    el('error-list').innerHTML = problems.map(p => '<li>' + esc(p) + '</li>').join('');
+    el('error-fix').innerHTML = '<strong>Try again:</strong> ' + esc(fix);
+    show('error');
+  }
+
+  function scanFailure(err, timedOut) {
+    if (timedOut) return [[providerName() + ' took too long to answer.'], 'check your connection, or send fewer pages at once.'];
+    if (err instanceof SyntaxError) return [[providerName() + '’s answer came back cut off or garbled.'], 'try again. For a long menu, photograph it a page at a time.'];
+    if (err.status === 402) return [['Your OpenRouter account is out of credits.'], 'add credits at openrouter.ai, or pick a free model under Model.'];
+    if (err.status === 429) { // OpenRouter's reason says whether it's the key, a :free model's daily cap, or the model's provider being busy
+      const why = err.detail ? providerName() + ' said: “' + err.detail + '”' : providerName() + ' is turning requests away for now (HTTP 429).';
+      const fix = isOpenRouter() && /:free$/.test(geminiModel())
+        ? 'free models allow only a few requests a day. Pick a paid model under Model, or try again tomorrow.'
+        : 'wait a minute, then tap Retake. If it keeps happening, pick another model under Model.';
+      return [[why], fix];
+    }
+    if (err.status === 404) return [[providerName() + ' can’t run the model "' + geminiModel() + '"' + (err.detail ? ': ' + err.detail : '.')], 'change the model under Model in the API key settings.'];
+    if (err.status >= 500) return [[providerName() + ' is having trouble right now (HTTP ' + err.status + ').'], 'try again in a moment.'];
+    if (err.status) return [[err.detail || err.message], 'try again, or use different photos.'];
+    if (err instanceof TypeError) return [['Couldn’t reach ' + providerName() + '.'], 'check your internet connection and try again.'];
+    return [[err.message || String(err)], 'try again.'];
+  }
+
+  async function startRealScan() {
+    if (!pages.length) return;
+    if (!hasValidApiKey()) {
+      return openKeyDialog({ message: 'Reading your own menu photos needs a Gemini or OpenRouter API key.', then: startRealScan });
+    }
+    cancelScanTimer();
+    scanAbort?.abort();
+    const run = ++scanRun;
+    const shots = pages.slice();
+    const id = 'scan' + run + '-' + Date.now().toString(36);
+    lastScanKind = 'photo';
+
+    resetParty();
+    showTip(null);
+    el('reading-source').textContent = shots.length + (shots.length === 1 ? ' photo' : ' photos') + ' · read live by ' + providerName();
+    el('scan-pct').textContent = '0%';
+    show('reading');
+    runBubbles(run);
+    el('reading-graph-dot').className = 'ai-dot ai-dot--loading';
+    el('reading-graph-text').textContent = 'Sending your photo to ' + providerName() + '…';
+    const bar = el('scan-progress');
+    bar.max = 100;
+    bar.value = 0;
+    el('reading-status').textContent = 'Looking for dishes…';
+
+    // No dish count up front: progress eases toward 95% over time, nudged by each dish found
+    const started = performance.now();
+    let found = 0, pct = 0;
+    const setPct = next => {
+      pct = Math.max(pct, Math.min(95, next));
+      bar.value = pct;
+      bar.textContent = Math.round(pct) + '%';
+      el('scan-pct').textContent = Math.round(pct) + '%';
+    };
+    scanTimer = setInterval(() => {
+      if (run === scanRun) setPct(90 * (1 - Math.exp(-(performance.now() - started) / 20000)) + found * 1.5);
+    }, 250);
+
+    const unquote = q => { try { return JSON.parse('"' + q + '"'); } catch { return q; } };
+    // The model's tips about this menu, shown as each one finishes streaming, then in turn every 6 s.
+    const STR = '"((?:[^"\\\\]|\\\\.)*)"';
+    const TIP_RE = new RegExp('\\{\\s*"kicker"\\s*:\\s*' + STR + '\\s*,\\s*"word"\\s*:\\s*' + STR +
+      '\\s*,\\s*"say"\\s*:\\s*' + STR + '\\s*,\\s*"text"\\s*:\\s*' + STR + '\\s*\\}', 'g');
+    let liveTips = [], tipAt = 0;
+    const tipTimer = setInterval(() => {
+      if (run !== scanRun || currentScreen !== 'reading') return clearInterval(tipTimer);
+      if (liveTips.length > 1) showTip(null, liveTips[tipAt = (tipAt + 1) % liveTips.length]);
+    }, 6000);
+    const onText = text => {
+      if (run !== scanRun) return;
+      if (liveTips.length < 4) {
+        const tips = [...text.matchAll(TIP_RE)].map(m => m.slice(1, 5).map(unquote)).filter(t => t[3]);
+        if (tips.length > liveTips.length) {
+          if (!liveTips.length) showTip(null, tips[0]); // the first one replaces the placeholder at once
+          liveTips = tips;
+        }
+      }
+      const name = text.match(/"name"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+      if (name && name[1]) el('reading-source').textContent = unquote(name[1]) + ' · read live by ' + providerName();
+      const ens = [...text.matchAll(/"en"\s*:\s*"((?:[^"\\]|\\.)*)"/g)];
+      el('reading-graph-text').textContent = providerName() + ' is reading your menu live…';
+      if (!ens.length || ens.length === found) return;
+      found = ens.length;
+      el('reading-status').textContent = 'Found ' + found + (found === 1 ? ' dish' : ' dishes') + ' · ' + unquote(ens[ens.length - 1][1]);
+    };
+
+    scanAbort = new AbortController();
+    let timedOut = false;
+    const timeout = setTimeout(() => { timedOut = true; scanAbort.abort(); }, READ_TIMEOUT_MS);
+    let sample;
+    try {
+      const text = await streamMenuRead(shots, scanAbort.signal, onText);
+      sample = buildScannedSample(parseModelJson(text), id, shots);
+    } catch (err) {
+      if (run !== scanRun) return; // cancelled
+      cancelScanTimer();
+      console.warn('Menu read failed:', err);
+      if (isKeyError(err)) {
+        show('scan');
+        return openKeyDialog({ message: providerName() + ' rejected the saved key: ' + (err.detail || err.message), tone: 'error', then: startRealScan });
+      }
+      const [problems, fix] = scanFailure(err, timedOut);
+      return showScanError(problems, fix);
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (run !== scanRun) return;
+    cancelScanTimer();
+
+    if (!sample.readable) {
+      return showScanError(sample.problems.length ? sample.problems : ['We couldn’t find any dishes in this photo.']);
+    }
+    bar.value = 100;
+    bar.textContent = '100%';
+    el('scan-pct').textContent = '100%';
+    el('reading-status').textContent = 'Found all ' + sample.dishes.length + ' dishes.';
+    if (sample.problems.length) showToast('Heads up: ' + sample.problems[0]);
+
+    pages = []; // read: the viewfinder is free for the next menu
+    loadScannedPhotos(sample); // tiles fill in as photos turn up
+    tableBySample[sample.id] = [];
+    dinersBySample[sample.id] = {};
+    window.setTimeout(() => {
+      if (run !== scanRun) return;
+      lastScanned = sample;
+      renderRecent();
+      startGraphAnalysis(sample); // pairing graph + fun facts fill in while you browse
+      if (currentScreen === 'reading') {
+        openScannedSample(sample);
+        openPrefs(0);
+      }
+    }, 250);
   }
 
   // Diner avatars: one random shape per diner, kept in step with the party size.
@@ -4044,6 +5194,7 @@
   function cancelScan() {
     scanRun += 1;
     cancelScanTimer();
+    scanAbort?.abort(); // stop a live Gemini read
     show('scan');
   }
 
@@ -4055,17 +5206,41 @@
     if (dialog.open && currentDish) renderDish(currentDish);
   }
 
-  const notWired = () =>
-    window.alert("Upload isn't wired in this prototype. Pick a sample menu and tap the scan button.");
-
-  el('scan-btn').addEventListener('click', startScan);
-  el('upload-btn').addEventListener('click', notWired);
+  el('scan-btn').addEventListener('click', () => (cameraStream ? snapPhoto() : openCamera()));
+  el('upload-btn').addEventListener('click', () => el('file-upload').click());
+  el('scan-read').addEventListener('click', readStaged);
+  ['file-upload', 'file-camera'].forEach(id => el(id).addEventListener('change', event => {
+    const input = event.target;
+    if (currentScreen !== 'scan') show('scan');
+    stopCamera();
+    addFiles(input.files).finally(() => { input.value = ''; }); // the same file can be picked again
+  }));
+  el('scan-pages').addEventListener('click', event => {
+    const button = event.target.closest('[data-remove-page]');
+    if (button) removePage(Number(button.dataset.removePage));
+  });
+  document.addEventListener('visibilitychange', () => { // don't hold the camera in a background tab
+    if (document.hidden && cameraStream) { stopCamera(); renderScanDock(); }
+  });
   el('menu-export').addEventListener('click', () => window.alert("Export isn't wired in this prototype."));
-  el('upload-error').addEventListener('click', notWired);
+  el('upload-error').addEventListener('click', () => {
+    pages = [];
+    show('scan');
+    el('file-upload').click();
+  });
   el('cancel-reading').addEventListener('click', cancelScan);
-  el('error-demo').addEventListener('click', () => { cancelScan(); show('error'); });
+  el('error-demo').addEventListener('click', () => {
+    cancelScan();
+    lastScanKind = 'sample';
+    showScanError(['Glare across the left half of the page.', 'The bottom row was cut off.']);
+  });
   el('error-back').addEventListener('click', () => show('scan'));
-  el('retake').addEventListener('click', startScan);
+  el('retake').addEventListener('click', () => {
+    if (lastScanKind === 'sample') return startScan();
+    pages = [];
+    show('scan');
+    openCamera();
+  });
   el('back-to-scan').addEventListener('click', () => show('scan'));
   el('recent').addEventListener('click', event => {
     if (event.target.closest('[data-open-menu]') && lastScanned) openScannedSample(lastScanned);
@@ -4187,13 +5362,33 @@
     if (event.target === mapDialog) mapDialog.close();
   });
 
-  /* Config Status Pills & Dialog */
-  el('table-ai-status').addEventListener('click', openConfigInfoDialog);
-  el('config-info-close').addEventListener('click', () => configDialog.close());
-  el('config-info-done').addEventListener('click', () => configDialog.close());
-  configDialog.addEventListener('click', event => {
-    if (event.target === configDialog) configDialog.close();
+  /* Gemini key: the scan screen's key pill, the table's AI pill, and the dialog */
+  el('open-key').addEventListener('click', () => openKeyDialog());
+  el('table-ai-status').addEventListener('click', () => openKeyDialog());
+  el('key-form').addEventListener('submit', saveKey);
+  el('key-input').addEventListener('input', () => { // show the model name the pasted key's service expects
+    const key = el('key-input').value.trim();
+    if (key) el('model-input').value = modelFor(el('model-input').value, key);
   });
+  el('key-skip').addEventListener('click', closeKeyDialog);
+  el('key-show').addEventListener('click', () => {
+    const input = el('key-input');
+    const showing = input.type === 'password';
+    input.type = showing ? 'text' : 'password';
+    el('key-show').textContent = showing ? 'Hide' : 'Show';
+    el('key-show').setAttribute('aria-pressed', String(showing));
+  });
+  el('key-remove').addEventListener('click', () => {
+    storeSet(KEY_STORE, '');
+    el('key-input').value = '';
+    el('key-remove').hidden = true;
+    updateKeyUI();
+    setKeyStatus(fileKey() ? 'Removed. The key in config.local.js is used instead.' : 'Removed. Live AI is off until you add a key.');
+  });
+  keyDialog.addEventListener('click', event => {
+    if (event.target === keyDialog) closeKeyDialog();
+  });
+  keyDialog.addEventListener('close', () => { afterKeySaved = null; });
 
   /* Party Size Stepper */
   el('party-dec').addEventListener('click', () => setPartySize(partySize - 1));
@@ -4381,9 +5576,9 @@
 
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    if (configDialog.open) {
+    if (keyDialog.open) {
       event.preventDefault();
-      configDialog.close();
+      closeKeyDialog();
     } else if (dialog.open) {
       event.preventDefault();
       closeDish();
@@ -4405,6 +5600,14 @@
   renderMenuScreen();
   renderRecent();
   show('scan', false);
+  updateKeyUI();
+  { // first visit without a key: ask once per browser session
+    let asked = false;
+    try { asked = sessionStorage.getItem('menumate.keyAsked') === '1'; sessionStorage.setItem('menumate.keyAsked', '1'); } catch { /* blocked */ }
+    if (!hasValidApiKey() && !asked) {
+      openKeyDialog({ message: 'Add your key to scan real menus with your camera or photos.' });
+    }
+  }
 </script>
 </body>
 </html>
