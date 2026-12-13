@@ -1006,6 +1006,8 @@
   #key-dialog .sheet-body a{color:inherit}
   #key-dialog details summary{cursor:pointer;font-size:14px;color:var(--muted)}
   #key-dialog details[open] summary{margin-bottom:8px}
+  .model-select{font-family:inherit;cursor:pointer}
+  #model-note:empty{display:none}
   #key-remove{align-self:flex-start;min-height:32px;padding:0;color:var(--muted);font-size:14px}
 </style>
 </head>
@@ -1407,10 +1409,10 @@
         </div>
         <p class="key-status" id="key-status" role="status"></p>
         <p class="key-usage" id="key-usage" aria-live="polite"></p>
-        <details>
-          <summary>Model</summary>
-          <input class="text-input" id="model-input" type="text" autocomplete="off" spellcheck="false" aria-label="Model name">
-        </details>
+        <label class="field-label" for="model-select">Model</label>
+        <select class="text-input model-select" id="model-select"></select>
+        <input class="text-input" id="model-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Model name" placeholder="provider/model-name" hidden>
+        <p class="t-xs muted" id="model-note"></p>
         <button class="btn-ghost" id="key-remove" type="button" hidden>Remove saved key</button>
       </form>
       <p class="t-xs muted">Use a Google key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>, or an <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a> key (sk-or-…). The key stays in this browser and is only sent to that service. Without one you can still try the sample menus.</p>
@@ -3136,6 +3138,7 @@
     el('key-show').textContent = 'Show';
     el('key-show').setAttribute('aria-pressed', 'false');
     el('model-input').value = geminiModel();
+    renderModelSelect();
     el('key-remove').hidden = !savedKey();
     el('key-save').disabled = false;
     const status = message ||
@@ -3192,6 +3195,70 @@
     }
     if (data.is_free_tier) text += ' Free tier: free models allow a small number of requests a day.';
     line.textContent = text;
+  }
+
+  /*
+    Model dropdown. Models known to read menu photos into the app's JSON; the typed field
+    (#model-input) stays the source of truth, and "Other…" shows it for any other model.
+    With an OpenRouter key, labels carry a rough cost per scan from OpenRouter's live prices
+    (about 3k tokens in, 8k out for a full menu), and models it no longer serves are greyed out.
+  */
+  const MODEL_CHOICES = [
+    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', note: 'Default. Best at hard menus: handwriting, glare, small print.' },
+    { id: 'gemini-3.7-flash', label: 'Gemini 3.7 Flash', note: 'The previous Flash: a little cheaper, nearly as good.' },
+    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', note: 'Cheaper; may miss dishes on hard menus.' },
+    { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash Lite', note: 'About a third of the default\u2019s cost; may miss dishes on hard menus.' },
+    { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', note: 'Cheapest Gemini, and older: check its translations.' },
+    { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro (preview)', note: 'Most careful reader, and slow and pricey.' },
+    { id: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5', note: 'Very cheap. Not Gemini, so results may differ.', openRouter: true },
+    { id: 'openai/gpt-6-luna', label: 'GPT-6 Luna', note: 'Very cheap. Not Gemini, so results may differ.', openRouter: true },
+    { id: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5', note: 'Careful reader, about 3\u00d7 the default\u2019s cost.', openRouter: true },
+    { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 Super VL (free)', note: 'Free, but only a few scans a day, and weaker at reading.', openRouter: true }
+  ];
+  const OTHER_MODEL = '__other';
+  let openRouterPrices = null; // id -> { in, out } per token, fetched once
+  async function loadOpenRouterPrices() {
+    if (openRouterPrices) return openRouterPrices;
+    const res = await fetch(OPENROUTER + '/models');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    openRouterPrices = new Map(((await res.json()).data || []).map(m =>
+      [m.id, { in: Number(m.pricing?.prompt) || 0, out: Number(m.pricing?.completion) || 0 }]));
+    return openRouterPrices;
+  }
+  const scanCost = price => {
+    const cents = (3000 * price.in + 8000 * price.out) * 100;
+    return cents === 0 ? 'free' : cents < 0.5 ? 'under 1\u00a2 a scan' : '\u2248' + Math.round(cents) + '\u00a2 a scan';
+  };
+
+  // (Re)fills the dropdown for the key in the field: Gemini keys get Gemini names, OpenRouter keys everything.
+  function renderModelSelect() {
+    const key = el('key-input').value.trim() || getApiKey();
+    const openRouter = isOpenRouter(key);
+    const current = modelFor(el('model-input').value, key);
+    const select = el('model-select');
+    const choices = MODEL_CHOICES.filter(c => openRouter || !c.openRouter);
+    select.innerHTML = choices.map(c => {
+      const value = modelFor(c.id, key);
+      const price = openRouter && openRouterPrices?.get(value);
+      const gone = openRouter && openRouterPrices && !price;
+      return '<option value="' + esc(value) + '"' + (gone ? ' disabled' : '') + '>' +
+        esc(c.label + (price ? ' \u00b7 ' + scanCost(price) : gone ? ' (unavailable)' : '')) + '</option>';
+    }).join('') + '<option value="' + OTHER_MODEL + '">Other\u2026</option>';
+    const known = choices.some(c => modelFor(c.id, key) === current);
+    select.value = known ? current : OTHER_MODEL;
+    el('model-input').hidden = known;
+    showModelNote();
+    if (openRouter && !openRouterPrices) {
+      loadOpenRouterPrices().then(() => { if (keyDialog.open) renderModelSelect(); })
+        .catch(err => console.warn('OpenRouter prices unavailable:', err));
+    }
+  }
+  function showModelNote() {
+    const value = el('model-select').value;
+    const key = el('key-input').value.trim() || getApiKey();
+    const choice = MODEL_CHOICES.find(c => modelFor(c.id, key) === value);
+    el('model-note').textContent = choice ? choice.note
+      : 'Any model that reads images and returns JSON. ' + (isOpenRouter(key) ? 'Use the full OpenRouter name, e.g. qwen/qwen3.8-flash.' : 'Use a Gemini model name, e.g. gemini-3.8-flash.');
   }
 
   function closeKeyDialog() {
@@ -5369,6 +5436,14 @@
   el('key-input').addEventListener('input', () => { // show the model name the pasted key's service expects
     const key = el('key-input').value.trim();
     if (key) el('model-input').value = modelFor(el('model-input').value, key);
+    renderModelSelect(); // a different service has different model names
+  });
+  el('model-select').addEventListener('change', () => {
+    const other = el('model-select').value === OTHER_MODEL;
+    el('model-input').hidden = !other;
+    if (other) el('model-input').focus();
+    else el('model-input').value = el('model-select').value;
+    showModelNote();
   });
   el('key-skip').addEventListener('click', closeKeyDialog);
   el('key-show').addEventListener('click', () => {
